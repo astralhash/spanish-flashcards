@@ -11,6 +11,17 @@
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  /* inline-SVG icon referencing the sprite in the template (<use href="#i-…">) */
+  function svgIcon(id, cls) {
+    var s = document.createElementNS(SVGNS, 'svg');
+    s.setAttribute('class', 'ic' + (cls ? ' ' + cls : ''));
+    s.setAttribute('aria-hidden', 'true');
+    var u = document.createElementNS(SVGNS, 'use');
+    u.setAttribute('href', '#' + id);
+    s.appendChild(u);
+    return s;
+  }
 
   /* ---------------- state ---------------- */
   var settings = loadSettings();
@@ -582,7 +593,13 @@
   function applyTheme() {
     var resolved = settings.theme || (mq && mq.matches ? 'dark' : 'light');
     document.documentElement.dataset.theme = resolved;
-    $('#themeBtn').textContent = resolved === 'dark' ? '☀️' : '🌙';
+    /* icon shows the destination mode: sun while dark (tap → light), moon while light */
+    var icon = document.getElementById('themeIcon');
+    if (icon) icon.setAttribute('href', resolved === 'dark' ? '#i-sun' : '#i-moon');
+    var tc = document.getElementById('themeColor');
+    if (tc) tc.setAttribute('content', resolved === 'dark' ? '#13100a' : '#f3ecdf');
+    var tb = $('#themeBtn');
+    if (tb) tb.setAttribute('aria-label', resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
   }
   function toggleTheme() {
     var resolved = settings.theme || (mq && mq.matches ? 'dark' : 'light');
@@ -608,6 +625,11 @@
       var b = el('button', 'chip' + (on ? ' on' : ''));
       b.appendChild(el('span', 'chip-name', lvl.toUpperCase()));
       b.appendChild(el('span', 'chip-count', learnedN + ' / ' + total));
+      var bar = el('span', 'chip-bar');
+      var fill = el('i');
+      fill.style.width = (total ? Math.round(learnedN / total * 100) : 0) + '%';
+      bar.appendChild(fill);
+      b.appendChild(bar);
       b.addEventListener('click', function () { toggleLevel(lvl); });
       wrap.appendChild(b);
     });
@@ -619,8 +641,8 @@
       b.classList.toggle('active', b.dataset.ans === settings.ans);
     });
 
-    var optAns = settings.ans === 'type' ? '✏️ Type'
-               : settings.ans === 'flip' ? '🃏 Flashcard' : '🔀 Mixed';
+    var optAns = settings.ans === 'type' ? 'Type it'
+               : settings.ans === 'flip' ? 'Flashcard' : 'Mixed';
     var optDir = settings.dir === 'es-en' ? 'ES → EN'
                : settings.dir === 'en-es' ? 'EN → ES' : 'Mix';
     $('#optSummary').textContent = optAns + ' · ' + optDir;
@@ -632,11 +654,11 @@
                  : settings.dir === 'en-es' ? 'English → Spanish' : 'mixed directions';
     var how;
     if (settings.ans === 'type') {
-      how = ['✏️ Typed', 'type the translation · <kbd>Enter</kbd> checks · empty <kbd>Enter</kbd> shows the answer · wrongly marked? <kbd>V</kbd> overrules and remembers your answer'];
+      how = ['Typed', 'type the translation · <kbd>Enter</kbd> checks · empty <kbd>Enter</kbd> shows the answer · wrongly marked? <kbd>V</kbd> overrules and remembers your answer'];
     } else if (settings.ans === 'flip') {
-      how = ['🃏 Flashcards', 'click or press <kbd>Space</kbd> to reveal · <kbd>1</kbd>–<kbd>4</kbd> grades'];
+      how = ['Flashcards', 'click or press <kbd>Space</kbd> to reveal · <kbd>1</kbd>–<kbd>4</kbd> grades'];
     } else {
-      how = ['🔀 Mixed', 'typed cards (<kbd>Enter</kbd> checks · empty reveals) & flashcards (<kbd>Space</kbd> reveals) alternate'];
+      how = ['Mixed', 'typed cards (<kbd>Enter</kbd> checks · empty reveals) & flashcards (<kbd>Space</kbd> reveals) alternate'];
     }
     if (settings.tts && !settings.autoSpeak) {
       how[1] += ' · <kbd>S</kbd> says the word';
@@ -648,15 +670,17 @@
     for (var j = 0; j < act.length; j++) if (C.learned(state.cards[act[j].id])) learnedN++;
     var due = C.dueCards(state, all, settings.levels).length;
     $('#startStats').textContent = '';
-    $('#startStats').appendChild(statBox('⌛', 'Due now', due));
-    $('#startStats').appendChild(statBox('📚', 'Learned', act.length ? Math.round(learnedN / act.length * 100) + '%' : '0%'));
-    $('#startStats').appendChild(statBox('★', 'XP', state.xp));
-    $('#startStats').appendChild(statBox('🔥', 'Best streak', state.best));
+    $('#startStats').appendChild(statBox('i-clock', 'Due now', due));
+    $('#startStats').appendChild(statBox('i-book', 'Learned', act.length ? Math.round(learnedN / act.length * 100) + '%' : '0%'));
+    $('#startStats').appendChild(statBox('i-star', 'XP', state.xp));
+    $('#startStats').appendChild(statBox('i-flame', 'Best streak', state.best));
     renderChalList('chalListStart');
   }
   function statBox(icon, label, value) {
     var d = el('div', 'stat');
-    d.appendChild(el('span', 'stat-icon', icon));
+    var ic = el('span', 'stat-icon');
+    ic.appendChild(svgIcon(icon));
+    d.appendChild(ic);
     d.appendChild(el('b', null, String(value)));
     d.appendChild(el('span', 'stat-label', label));
     return d;
@@ -725,7 +749,9 @@
 
     $('#lvlBadge').hidden = true;   /* the word's level is irrelevant while reviewing */
     if (e.cluster && C.CLUSTERS[e.cluster]) {
-      $('#clsBadge').textContent = C.CLUSTERS[e.cluster].icon + ' ' + C.CLUSTERS[e.cluster].label;
+      var cdef = C.CLUSTERS[e.cluster];
+      $('#clsBadge').textContent = cdef.label;
+      $('#clsBadge').prepend(svgIcon(cdef.icon));
       $('#clsBadge').hidden = false;
     } else { $('#clsBadge').hidden = true; }
 
@@ -857,7 +883,7 @@
   function renderTypeCard(e) {
     var dir = sess.curDir;
     $('#typeDir').textContent =
-      (settings.ans === 'mix' ? '✏️ ' : '') +
+      (settings.ans === 'mix' ? 'Typed · ' : '') +
       (dir === 'es-en' ? 'Spanish → type the English meaning' : 'English → type the Spanish word') +
       ' · accents & articles optional';
     renderWord($('#typeWord'), dir === 'es-en' ? e.es : e.en, dir === 'es-en');
@@ -1065,10 +1091,10 @@
   function renderDone(title, reviewed) {
     $('#doneTitle').textContent = title;
     $('#doneStats').textContent = '';
-    $('#doneStats').appendChild(statBox('🃏', 'Reviewed', reviewed));
-    $('#doneStats').appendChild(statBox('✅', 'Correct', sess && sess.total ? Math.round(sess.correct / sess.total * 100) + '%' : '—'));
-    $('#doneStats').appendChild(statBox('★', 'XP gained', sess ? sess.xp : 0));
-    $('#doneStats').appendChild(statBox('🔥', 'Best streak', sess ? sess.best : state.best));
+    $('#doneStats').appendChild(statBox('i-cards', 'Reviewed', reviewed));
+    $('#doneStats').appendChild(statBox('i-check', 'Correct', sess && sess.total ? Math.round(sess.correct / sess.total * 100) + '%' : '—'));
+    $('#doneStats').appendChild(statBox('i-star', 'XP gained', sess ? sess.xp : 0));
+    $('#doneStats').appendChild(statBox('i-flame', 'Best streak', sess ? sess.best : state.best));
 
     renderRecap(sess && sess.missed, 'recapList', 'recapBox');
     $('#doneTip').hidden = !(reviewed > 0);
@@ -1078,7 +1104,8 @@
     var box = $('#chalOffer');
     if (offer && Math.random() < 0.6) {
       var def = C.CLUSTERS[offer.key];
-      $('#chalOfferTitle').textContent = def.icon + ' ' + def.label;
+      $('#chalOfferTitle').textContent = def.label;
+      $('#chalOfferTitle').prepend(svgIcon(def.icon));
       box.hidden = false;
       box._key = offer.key;
     } else { box.hidden = true; }
@@ -1094,7 +1121,9 @@
     cands.forEach(function (cand) {
       var def = cand.def;
       var tile = el('button', 'chal-tile');
-      tile.appendChild(el('span', 'chal-tile-icon', def.icon));
+      var icon = el('span', 'chal-tile-icon');
+      icon.appendChild(svgIcon(def.icon));
+      tile.appendChild(icon);
       tile.appendChild(el('span', 'chal-tile-name', def.label));
       tile.appendChild(el('span', 'chal-tile-sub', cand.words.length + ' words'));
       tile.addEventListener('click', function () { startChallenge(cand.key); });
@@ -1120,7 +1149,8 @@
     if (!qs.length) { toast('Not enough words in this cluster yet'); return; }
     prioritizeWarm(qs.map(function (q) { return q.es; }));
     var def = C.CLUSTERS[key];
-    $('#chCluster').textContent = def.icon + ' ' + def.label;
+    $('#chCluster').textContent = def.label;
+    $('#chCluster').prepend(svgIcon(def.icon));
     show('scr-chal');
     renderChalQ();
     sndTic();
@@ -1140,7 +1170,7 @@
     hideConj();
     stopSpeech();                     /* a new question opens: silence the previous word */
     $('#chDir').textContent =
-      (settings.ans === 'mix' ? (q.typed ? '✏️ ' : '🃏 ') : '') +
+      (settings.ans === 'mix' ? (q.typed ? 'Typed · ' : 'Flashcard · ') : '') +
       (q.d === 'es-en' ? 'Spanish → English' : 'English → Spanish') + (q.typed ? ' · type your answer' : '');
     /* challenge words stay untagged: no conjugation card in these rounds */
     renderWord($('#chWord'), q.d === 'es-en' ? q.es : q.en, q.d === 'es-en', true);
@@ -1356,10 +1386,10 @@
 
     $('#chdTitle').textContent = 'Challenge complete';
     $('#chdStats').textContent = '';
-    $('#chdStats').appendChild(statBox('🎯', 'Score', challenge.correct + ' / ' + asked));
-    $('#chdStats').appendChild(statBox('🔥', 'Best streak', challenge.best));
-    $('#chdStats').appendChild(statBox('★', 'XP earned', '+' + xp));
-    $('#chdStats').appendChild(statBox('🗂️', 'Cluster', C.CLUSTERS[challenge.key].label));
+    $('#chdStats').appendChild(statBox('i-target', 'Score', challenge.correct + ' / ' + asked));
+    $('#chdStats').appendChild(statBox('i-flame', 'Best streak', challenge.best));
+    $('#chdStats').appendChild(statBox('i-star', 'XP earned', '+' + xp));
+    $('#chdStats').appendChild(statBox('i-layers', 'Cluster', C.CLUSTERS[challenge.key].label));
     /* recap of missed words */
     renderRecap(challenge.allMissed.map(function (q) { return { id: q.id, es: q.es, en: q.en }; }), 'chdRecapList', 'chdRecap');
     show('scr-chaldone');
@@ -1769,9 +1799,11 @@
   function refreshPills() {
     var due = C.dueCards(state, entries(), settings.levels).length;
     var p = $('#duePill');
-    p.textContent = '⏰ ' + (due > 0 ? due : '0 due');
+    var pt = p.querySelector('.pill-txt');
+    if (pt) pt.textContent = due > 0 ? String(due) + ' due' : '0 due';
     p.classList.toggle('hot', due > 0);
-    $('#xpPill').textContent = '★ ' + state.xp;
+    var xt = $('#xpPill').querySelector('.pill-txt');
+    if (xt) xt.textContent = String(state.xp);
   }
 
   /* ---------------- events ---------------- */

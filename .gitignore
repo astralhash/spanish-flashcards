@@ -10,3 +10,5 @@ scripts/tests/node_modules/
 # OS junk
 .DS_Store
 *.log
+# OpenChamber browser-tool screenshots
+.openchamber/

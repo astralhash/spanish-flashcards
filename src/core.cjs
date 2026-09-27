@@ -15,27 +15,28 @@
   var LEVELS = ['b1', 'b2', 'c1', 'c2'];
 
   var CLUSTERS = {
-    wochentage: { label: 'Weekdays', icon: '📅', min: 7 },
-    monate:     { label: 'Months',   icon: '📆', min: 10 },
-    zahlen:     { label: 'Numbers',  icon: '🔢', min: 10 },
-    farben:     { label: 'Colors',   icon: '🎨', min: 10 },
-    familie:    { label: 'Family',   icon: '👪', min: 10 },
-    essen:      { label: 'Food & Drink', icon: '🥘', min: 10 },
-    koerper:    { label: 'Body',     icon: '🫀', min: 10 },
-    tiere:      { label: 'Animals',  icon: '🐾', min: 10 },
-    expresiones: { label: 'Expressions', icon: '💬', min: 10 },
-    jerga:      { label: 'Slang & Youth', icon: '😎', min: 10 },
-    cine:       { label: 'TV & Film',  icon: '🎬', min: 10 },
-    casa:       { label: 'Home & Furniture', icon: '🏠', min: 10 },
-    ropa:       { label: 'Clothing',  icon: '👕', min: 10 },
-    clima:      { label: 'Weather',   icon: '🌦️', min: 10 },
-    trabajo:    { label: 'Work & Office', icon: '💼', min: 10 },
-    viajes:     { label: 'Travel',    icon: '🧳', min: 10 },
-    deportes:   { label: 'Sports',    icon: '⚽', min: 10 },
-    escuela:    { label: 'School & Study', icon: '🎓', min: 10 },
-    salud:      { label: 'Health',    icon: '🩺', min: 10 },
-    tecnologia: { label: 'Tech & Internet', icon: '💻', min: 10 },
-    ocio:       { label: 'Free Time & Hobbies', icon: '🎮', min: 10 }
+    /* icon = id of the inline SVG symbol in the template (see src/template.html) */
+    wochentage: { label: 'Weekdays', icon: 'i-calendar', min: 7 },
+    monate:     { label: 'Months',   icon: 'i-calendar-grid', min: 10 },
+    zahlen:     { label: 'Numbers',  icon: 'i-hash', min: 10 },
+    farben:     { label: 'Colors',   icon: 'i-palette', min: 10 },
+    familie:    { label: 'Family',   icon: 'i-users', min: 10 },
+    essen:      { label: 'Food & Drink', icon: 'i-utensils', min: 10 },
+    koerper:    { label: 'Body',     icon: 'i-heart', min: 10 },
+    tiere:      { label: 'Animals',  icon: 'i-paw', min: 10 },
+    expresiones: { label: 'Expressions', icon: 'i-chat', min: 10 },
+    jerga:      { label: 'Slang & Youth', icon: 'i-sunglasses', min: 10 },
+    cine:       { label: 'TV & Film',  icon: 'i-film', min: 10 },
+    casa:       { label: 'Home & Furniture', icon: 'i-home', min: 10 },
+    ropa:       { label: 'Clothing',  icon: 'i-shirt', min: 10 },
+    clima:      { label: 'Weather',   icon: 'i-cloud-sun', min: 10 },
+    trabajo:    { label: 'Work & Office', icon: 'i-briefcase', min: 10 },
+    viajes:     { label: 'Travel',    icon: 'i-suitcase', min: 10 },
+    deportes:   { label: 'Sports',    icon: 'i-ball', min: 10 },
+    escuela:    { label: 'School & Study', icon: 'i-graduation', min: 10 },
+    salud:      { label: 'Health',    icon: 'i-activity', min: 10 },
+    tecnologia: { label: 'Tech & Internet', icon: 'i-monitor', min: 10 },
+    ocio:       { label: 'Free Time & Hobbies', icon: 'i-gamepad', min: 10 }
   };
 
   function shuffle(arr) {
