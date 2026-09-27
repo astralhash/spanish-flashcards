@@ -63,7 +63,7 @@
   --spring: cubic-bezier(.34, 1.4, .5, 1);
 
   /* azulejo tint */
-  --tile: rgba(31, 78, 156, .042);
+  --tile: rgba(31, 78, 156, .034);
   --glow-a: rgba(179, 18, 26, .16);
   --glow-b: rgba(224, 146, 31, .14);
   color-scheme: light;
@@ -101,7 +101,7 @@ html[data-theme="dark"] {
   --e3: 0 14px 44px rgba(0, 0, 0, .62);
   --inset: inset 0 1px 0 rgba(255, 255, 255, .06);
 
-  --tile: rgba(242, 168, 58, .042);
+  --tile: rgba(242, 168, 58, .03);
   --glow-a: rgba(232, 68, 47, .12);
   --glow-b: rgba(242, 168, 58, .10);
   color-scheme: dark;
@@ -121,7 +121,7 @@ body {
     linear-gradient(225deg, var(--tile) 25%, transparent 25%),
     linear-gradient(315deg, var(--tile) 25%, transparent 25%),
     linear-gradient(45deg, var(--tile) 25%, transparent 25%);
-  background-size: 28px 28px;
+  background-size: 30px 30px;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -784,6 +784,28 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
 }
 .recap-es { font-weight: 800; color: var(--bad); }
 .recap-item .say-btn { margin-left: auto; }
+
+/* ---------------- entrance choreography ---------------- */
+@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+.stats .stat { animation: rise .4s var(--spring) both; }
+.stats .stat:nth-child(1) { animation-delay: .02s; }
+.stats .stat:nth-child(2) { animation-delay: .07s; }
+.stats .stat:nth-child(3) { animation-delay: .12s; }
+.stats .stat:nth-child(4) { animation-delay: .17s; }
+.stats .stat:nth-child(5) { animation-delay: .22s; }
+.chal-grid .chal-tile { animation: rise .42s var(--spring) both; }
+.chal-grid .chal-tile:nth-child(12n+1) { animation-delay: 0s; }
+.chal-grid .chal-tile:nth-child(12n+2) { animation-delay: .03s; }
+.chal-grid .chal-tile:nth-child(12n+3) { animation-delay: .06s; }
+.chal-grid .chal-tile:nth-child(12n+4) { animation-delay: .09s; }
+.chal-grid .chal-tile:nth-child(12n+5) { animation-delay: .12s; }
+.chal-grid .chal-tile:nth-child(12n+6) { animation-delay: .15s; }
+.chal-grid .chal-tile:nth-child(12n+7) { animation-delay: .18s; }
+.chal-grid .chal-tile:nth-child(12n+8) { animation-delay: .21s; }
+.chal-grid .chal-tile:nth-child(12n+9) { animation-delay: .24s; }
+.chal-grid .chal-tile:nth-child(12n+10) { animation-delay: .27s; }
+.chal-grid .chal-tile:nth-child(12n+11) { animation-delay: .30s; }
+.chal-grid .chal-tile:nth-child(12n+12) { animation-delay: .33s; }
 
 /* ---------------- motion / misc ---------------- */
 @media (prefers-reduced-motion: reduce) {
