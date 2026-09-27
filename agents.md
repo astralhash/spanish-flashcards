@@ -337,6 +337,22 @@ unaffected) and falls back to the header when no card is visible.
   only when audio actually existed (internal calls pass quiet). e2e asserts
   the orb exists and starts hidden.
 
+## Design system & icons ("Nueva Ola", src/style.css)
+
+The UI is token-driven: porcelain/noche surfaces, the Spanish three
+(`--carmesi` / `--azafran` / `--cobalto`), elevation (`--e1..--e3`), shape,
+motion and semantic-state tokens all live in `:root` / `html[data-theme=dark]`.
+Change the palette there, not in individual rules. The background azulejo
+lattice is the `--tile` token + 4-gradient `body` background.
+
+Icons are one inline SVG sprite of `<symbol>`s in `src/template.html`
+(stroke-only, inherits `currentColor` via the `.ic` class). In JS, build them
+with `svgIcon(id)` in `app.js` (`<svg class="ic"><use href="#i-…">`). A cluster's
+`icon` in `src/core.cjs` is the **symbol id** (e.g. `i-calendar`), never an
+emoji — `renderChalList`/`renderCard` wrap it in `svgIcon`. To add an icon,
+define the `<symbol id="i-…">` in the sprite and reference the id. `applyTheme`
+also keeps `<meta id="themeColor">` and the `#themeIcon` `<use href>` in sync.
+
 ## Do / Don't
 
 - Do edit `src/` + `data/`, then rebuild `index.html`, then run the test
