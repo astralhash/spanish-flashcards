@@ -815,7 +815,7 @@
   }
 
   /* ---------- typed mode ---------- */
-  var TYPE_ASK = ['#typeDir', '#typeWord', '#typeInput'];
+  var TYPE_ASK = ['#typeDir', '#typeWord', '#typeInput', '#typePeek'];
   /* 'ask': show the question and the answer input.
      'reveal': show only the "question = answer" row. checkType() re-shows the input
      afterwards so the learner's own green/red answer stays visible above it —
@@ -1135,6 +1135,7 @@
     $('#chDir').hidden = !ask;
     $('#chWord').hidden = !ask;
     $('#chTypeInput').hidden = !ask;
+    $('#chTypePeek').hidden = !ask;
   }
 
   function renderChalQ() {
@@ -1571,6 +1572,7 @@
     $('#homeBtn').addEventListener('click', function () { show('scr-start'); renderStart(); refreshPills(); });
     $('#recapPractice').addEventListener('click', practiceMissed);
     $('#typeNext').addEventListener('click', continueTyped);
+    $('#typePeek').addEventListener('click', function () { this.blur(); peekType(); });
     $('#typeVeto').addEventListener('click', function () { this.blur(); vetoType(); });
     $('#chTypeVeto').addEventListener('click', function () { this.blur(); vetoChal(); });
     /* answered pretest: a click anywhere on the panel (except the option
@@ -1597,6 +1599,7 @@
       }
     });
     $('#chTypeNext').addEventListener('click', continueChalTyped);
+    $('#chTypePeek').addEventListener('click', function () { this.blur(); chPeekType(); });
     $('#chal-q-card').addEventListener('click', function (ev) {
       if (ev.target && ev.target.closest && ev.target.closest('button, input, .say-btn')) return;
       continueChalTyped();

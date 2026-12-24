@@ -697,6 +697,10 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
 .type-fb.fb-bad .reveal-a { color: var(--bad); }
 .reveal-a .say-btn { font-size: .78em; }
 .gender-hint { font-size: .8rem; font-weight: 600; color: var(--warn); margin-top: 2px; }
+.peek-btn { display: none; font-size: .88rem; padding: 8px 18px; }
+@media (pointer: coarse), (max-width: 640px) {
+  .peek-btn { display: inline-flex; }
+}
 .type-next { margin-top: 2px; }
 
 .veto-btn {
@@ -998,6 +1002,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
       <div id="typeDir" class="sub small"></div>
       <div id="typeWord" class="word"></div>
       <input id="typeInput" class="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="type your answer · Enter = show" enterkeyhint="done">
+      <button id="typePeek" class="ghost peek-btn" type="button">Don't know</button>
       <div id="typeFb" class="type-fb" role="status" aria-live="polite" hidden>
         <div class="verdict" id="typeVerdict" hidden></div>
         <div class="reveal-row"><span id="typeFbQ" class="reveal-q"></span><span class="reveal-eq">=</span><span id="typeFbA" class="reveal-a"></span></div>
@@ -1054,6 +1059,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
       <div id="chOpts" class="opts"></div>
       <div id="chTypeWrap" class="type-panel slim" hidden>
         <input id="chTypeInput" class="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your answer · Enter = show" enterkeyhint="done">
+        <button id="chTypePeek" class="ghost peek-btn" type="button">Don't know</button>
         <div id="chTypeFb" class="type-fb" role="status" aria-live="polite" hidden>
           <div class="verdict" id="chTypeVerdict" hidden></div>
           <div class="reveal-row"><span id="chTypeFbQ" class="reveal-q"></span><span class="reveal-eq">=</span><span id="chTypeFbA" class="reveal-a"></span></div>
@@ -3786,7 +3792,7 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
   }
 
   /* ---------- typed mode ---------- */
-  var TYPE_ASK = ['#typeDir', '#typeWord', '#typeInput'];
+  var TYPE_ASK = ['#typeDir', '#typeWord', '#typeInput', '#typePeek'];
   /* 'ask': show the question and the answer input.
      'reveal': show only the "question = answer" row. checkType() re-shows the input
      afterwards so the learner's own green/red answer stays visible above it —
@@ -4106,6 +4112,7 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
     $('#chDir').hidden = !ask;
     $('#chWord').hidden = !ask;
     $('#chTypeInput').hidden = !ask;
+    $('#chTypePeek').hidden = !ask;
   }
 
   function renderChalQ() {
@@ -4542,6 +4549,7 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
     $('#homeBtn').addEventListener('click', function () { show('scr-start'); renderStart(); refreshPills(); });
     $('#recapPractice').addEventListener('click', practiceMissed);
     $('#typeNext').addEventListener('click', continueTyped);
+    $('#typePeek').addEventListener('click', function () { this.blur(); peekType(); });
     $('#typeVeto').addEventListener('click', function () { this.blur(); vetoType(); });
     $('#chTypeVeto').addEventListener('click', function () { this.blur(); vetoChal(); });
     /* answered pretest: a click anywhere on the panel (except the option
@@ -4568,6 +4576,7 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
       }
     });
     $('#chTypeNext').addEventListener('click', continueChalTyped);
+    $('#chTypePeek').addEventListener('click', function () { this.blur(); chPeekType(); });
     $('#chal-q-card').addEventListener('click', function (ev) {
       if (ev.target && ev.target.closest && ev.target.closest('button, input, .say-btn')) return;
       continueChalTyped();
