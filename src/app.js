@@ -131,7 +131,7 @@
     };
   }
   function syncPush(quiet) {
-    readSyncInputs();
+    if (!quiet) readSyncInputs();
     if (!syncCfg.token) { if (!quiet) syncStatus('⚠ Paste your GitHub token first.'); return Promise.resolve(); }
     if (!quiet) syncStatus('Pushing…');
     var payload = makeBackupPayload();
@@ -162,7 +162,7 @@
       });
   }
   function syncPull(quiet) {
-    readSyncInputs();
+    if (!quiet) readSyncInputs();
     if (!syncCfg.token || !syncCfg.gistId) {
       if (!quiet) syncStatus('⚠ Enter both your GitHub token and Gist ID to pull.');
       return Promise.resolve();
@@ -189,7 +189,7 @@
       });
   }
   function syncSmart(quiet) {
-    readSyncInputs();
+    if (!quiet) readSyncInputs();
     if (!syncCfg.token) { if (!quiet) syncStatus('⚠ Paste your GitHub token first.'); return Promise.resolve(); }
     if (!syncCfg.gistId) return syncPush(quiet);
     if (!quiet) syncStatus('Syncing…');
@@ -2079,7 +2079,9 @@
       };
       reader.readAsText(file);
     });
+    $('#syncToken').addEventListener('input', readSyncInputs);
     $('#syncToken').addEventListener('change', readSyncInputs);
+    $('#syncGistId').addEventListener('input', readSyncInputs);
     $('#syncGistId').addEventListener('change', readSyncInputs);
     $('#syncAuto').addEventListener('change', readSyncInputs);
     $('#syncNowBtn').addEventListener('click', function () { this.blur(); syncSmart(false); });
@@ -2204,9 +2206,15 @@
       }
     });
 
+    fillSyncUI();
     renderStart();
     refreshPills();
     if (syncCfg.auto && syncCfg.token && syncCfg.gistId) syncSmart(true);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && syncCfg.auto && syncCfg.token && syncCfg.gistId) {
+        syncSmart(true);
+      }
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
