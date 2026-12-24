@@ -102,12 +102,13 @@ ok(doc.querySelector('#voiceOrb') && doc.querySelector('#voiceOrb').hidden, 'voi
 
 /* main menu exposes every cluster challenge directly */
 const allClusters = Object.keys(window.Core.CLUSTERS).length;
-const menuRows = $$('#chalListStart .chal-tile');
+const menuRows = $$('#chalListStart .chal-tile:not(.conj-drill-tile)');
+ok(!!doc.querySelector('#chalListStart .conj-drill-tile'), 'irregular verbs drill tile present on main menu');
 ok(menuRows.length === allClusters, 'main-menu lists all ' + allClusters + ' clusters');
 ok($$('#chalListStart .chal-tile:not(:disabled)').length >= 3, 'several challenges startable from the main menu');
 
 /* default answer style is typed → challenge starts in typed mode */
-click(doc.querySelector('#chalListStart .chal-tile:not(:disabled)'));
+click(doc.querySelector('#chalListStart .chal-tile:not(.conj-drill-tile):not(:disabled)'));
 await waitFor(() => !doc.querySelector('#scr-chal').hidden, 'challenge opens');
 ok(!doc.querySelector('#scr-chal').hidden, 'challenge can be started from the main menu');
 ok(!doc.querySelector('#chTypeWrap').hidden && doc.querySelector('#chOpts').hidden, 'typed challenge shows the type-in box, not options');
@@ -549,11 +550,11 @@ ok($$('#preOpts button').length === 4, 'pretest has 4 options');
   click(doc.querySelector('#dirSeg button[data-dir="es-en"]'));
   await waitFor(() => doc.querySelector('#dirSeg button[data-dir="es-en"]').classList.contains('active'), 'es-en selected');
 
-  const chalRows = $$('#chalList .chal-tile');
+  const chalRows = $$('#chalList .chal-tile:not(.conj-drill-tile)');
   ok(chalRows.length === allClusters, 'done-screen cluster list also shows all ' + allClusters + ' clusters');
 
   /* ——— flashcard challenge with missed-item replay ——— */
-  const startBtn = doc.querySelector('#chalList .chal-tile:not(:disabled)');
+  const startBtn = doc.querySelector('#chalList .chal-tile:not(.conj-drill-tile):not(:disabled)');
   if (startBtn) {
     click(startBtn);
     await waitFor(() => !doc.querySelector('#scr-chal').hidden, 'challenge opens (flashcard)');
@@ -605,7 +606,7 @@ ok($$('#preOpts button').length === 4, 'pretest has 4 options');
   await waitFor(() => doc.querySelector('#ansSeg button[data-ans="type"]').classList.contains('active'), 'typed mode');
   ok(/Enter/.test(doc.querySelector('#dirHint').textContent) && !/Space to reveal/.test(doc.querySelector('#dirHint').textContent),
     'main-page hint switches to typed instructions (Enter checks, no flashcard reveal text)');
-  click(doc.querySelector('#chalListStart .chal-tile:not(:disabled)'));
+  click(doc.querySelector('#chalListStart .chal-tile:not(.conj-drill-tile):not(:disabled)'));
   await waitFor(() => !doc.querySelector('#scr-chal').hidden && !doc.querySelector('#chTypeWrap').hidden, 'typed challenge active');
   ok(!doc.querySelector('#scr-chal').hidden && !doc.querySelector('#chTypeWrap').hidden, 'typed challenge active after switching style');
   {
@@ -779,6 +780,11 @@ ok($$('#preOpts button').length === 4, 'pretest has 4 options');
   const cc = doc.querySelector('#conjCard');
   ok(cc && cc.classList.contains('show'), 'hover shows conjugation card');
   ok(cc && cc.textContent.includes('pago') && cc.textContent.includes('pagamos'), 'card contains pago/pagamos');
+  ok(!!cc.querySelector('.conj-toggle') && !cc.querySelector('.conj-grid'), 'conj card starts in compact spotlight mode');
+  click(cc.querySelector('.conj-toggle'));
+  ok(!!cc.querySelector('.conj-grid'), 'conj card toggles seamlessly to full table');
+  click(cc.querySelector('.conj-toggle'));
+  ok(!cc.querySelector('.conj-grid'), 'conj card toggles back to compact mode');
   mo(vw, { clientX: 200, clientY: 200 });
   mo(doc.body, { clientX: 5, clientY: 5 });   /* leave the verb */
   await waitFor(() => !doc.querySelector('#conjCard').classList.contains('show'), 'conj card hides');

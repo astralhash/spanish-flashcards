@@ -609,9 +609,36 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
   max-height: min(74vh, 580px); overflow-y: auto;
   text-align: left;
 }
-.conj-head { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.conj-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.conj-head-meta { min-width: 0; }
 .conj-word { font-weight: 700; font-size: 1.02rem; letter-spacing: -.01em; line-height: 1.25; }
 .conj-sub { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+.conj-toggle {
+  pointer-events: auto;
+  flex: none;
+  font: inherit; font-size: .7rem; font-weight: 600;
+  color: var(--accent); background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 6px; padding: 3px 8px; cursor: pointer;
+}
+.conj-toggle:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.conj-compact { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.conj-anchor {
+  font-size: .84rem; font-weight: 600; color: var(--text);
+  background: var(--surface2); border: 1px solid var(--line);
+  border-radius: 8px; padding: 4px 9px;
+}
+.conj-anchor small { font-size: .66rem; font-weight: 500; color: var(--muted); margin-right: 4px; }
+.conj-reveal-hint {
+  font-size: .8rem; font-weight: 500; color: var(--muted);
+  background: var(--surface2); border: 1px solid var(--line);
+  border-radius: 999px; padding: 3px 11px; margin-top: 2px;
+  max-width: 100%; text-align: center;
+}
+.conj-reveal-hint b { color: var(--text); font-weight: 600; }
+.conj-reveal-hint .conj-tag { color: var(--accent); font-weight: 600; margin-right: 6px; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+.chal-tile.conj-drill-tile { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.chal-tile.conj-drill-tile .chal-tile-icon { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 .conj-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; }
 @media (max-width: 620px) { .conj-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 400px) { .conj-grid { grid-template-columns: 1fr; } }

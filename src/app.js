@@ -42,7 +42,7 @@
          autoSpeak: pronounce each word as it is revealed (off = only on demand
          via 🔊 buttons or the S key). */
       voiceURI: '', rate: 0.92, hd: false, hdVoice: 'kokoro-ef_dora',
-      autoSpeak: true
+      autoSpeak: true, conjFull: false
     };
   }
   function loadSettings() {
@@ -163,16 +163,100 @@
     return form + (verb.suffix || '');
   }
 
+  /* classify verb regularity and extract compact spotlight anchor forms */
+  function isIrregVerb(t) {
+    if (!t || !t.base) return false;
+    if (CJ && CJ.IRREG && CJ.IRREG[t.base]) return true;
+    var b = t.base.replace(/se$/, '');
+    var m = b.match(/(ar|er|ir|ír)$/);
+    if (!m) return false;
+    var stem = b.slice(0, -m[1].length);
+    var end = m[1] === 'ír' ? 'ir' : m[1];
+    var expPresYo = stem + 'o';
+    var expPretYo = stem + (end === 'ar' ? 'é' : 'í');
+    var expPart = stem + (end === 'ar' ? 'ado' : 'ido');
+    var presYo = t.tenses && t.tenses[0] && t.tenses[0].rows[0] ? t.tenses[0].rows[0][1] : '';
+    var pretYo = t.tenses && t.tenses[1] && t.tenses[1].rows[0] ? t.tenses[1].rows[0][1] : '';
+    var part = t.participle || '';
+    return (presYo && presYo !== '—' && presYo !== expPresYo) ||
+           (pretYo && pretYo !== '—' && pretYo !== expPretYo) ||
+           (part && part !== '—' && part !== expPart);
+  }
+  function conjAnchors(t) {
+    var out = [];
+    var add = function (lbl, val) {
+      if (val && val !== '—') out.push([lbl, cellText(t, val)]);
+    };
+    if (t.tenses && t.tenses[0] && t.tenses[0].rows) {
+      add('yo', t.tenses[0].rows[0] && t.tenses[0].rows[0][1]);
+      add('nos', t.tenses[0].rows[3] && t.tenses[0].rows[3][1]);
+    }
+    if (t.tenses && t.tenses[1] && t.tenses[1].rows) {
+      add('pret', t.tenses[1].rows[0] && t.tenses[1].rows[0][1]);
+    }
+    add('part', t.participle);
+    return out;
+  }
+  function setConjRevealHint(node, es) {
+    if (!node) return;
+    if (!CJ || !es) { node.hidden = true; node.textContent = ''; return; }
+    var t = conjTable(es);
+    if (!t) { node.hidden = true; node.textContent = ''; return; }
+    var anchors = conjAnchors(t);
+    if (!anchors.length) { node.hidden = true; node.textContent = ''; return; }
+    node.textContent = '';
+    if (isIrregVerb(t)) node.appendChild(el('span', 'conj-tag', 'irregular'));
+    node.appendChild(el('b', '', anchors.map(function (a) { return a[1]; }).join(' · ')));
+    node.hidden = false;
+  }
+
+  var conjLastPos = { x: 0, y: 0 };
+  function toggleConjMode() {
+    settings.conjFull = !settings.conjFull;
+    saveSettings();
+    if (!conjKey || !conjCard || !conjCard.classList.contains('show')) return;
+    var t = conjTable(conjKey);
+    if (!t) return;
+    conjCard.textContent = '';
+    conjCard.appendChild(buildConjDom(t));
+    positionConj(conjLastPos.x, conjLastPos.y);
+  }
+
   function buildConjDom(t) {
     var card = el('div', 'conj-inner');
+    var irreg = isIrregVerb(t);
+    var m = (t.base || '').match(/(ar|er|ir|ír)$/);
+    var kind = irreg ? 'irregular' : (m ? 'regular -' + (m[1] === 'ír' ? 'ir' : m[1]) : 'verb');
 
     var head = el('div', 'conj-head');
-    head.appendChild(el('div', 'conj-word', t.phrase));
-    var sub = 'conjugation of ' + t.base;
+    var meta = el('div', 'conj-head-meta');
+    meta.appendChild(el('div', 'conj-word', t.phrase));
+    var sub = kind;
     if (t.reflex) sub += ' · reflexive';
     if (t.defective && t.note) sub += ' · ' + t.note;
-    head.appendChild(el('div', 'conj-sub', sub));
+    meta.appendChild(el('div', 'conj-sub', sub));
+    head.appendChild(meta);
+
+    var toggle = el('button', 'conj-toggle', settings.conjFull ? 'Compact' : 'Full table');
+    toggle.type = 'button';
+    toggle.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      toggleConjMode();
+    });
+    head.appendChild(toggle);
     card.appendChild(head);
+
+    if (!settings.conjFull) {
+      var strip = el('div', 'conj-compact');
+      conjAnchors(t).forEach(function (a) {
+        var chip = el('span', 'conj-anchor');
+        chip.appendChild(el('small', '', a[0]));
+        chip.appendChild(document.createTextNode(a[1]));
+        strip.appendChild(chip);
+      });
+      card.appendChild(strip);
+      return card;
+    }
 
     var grid = el('div', 'conj-grid');
     t.tenses.forEach(function (tm) {
@@ -211,6 +295,7 @@
   }
 
   function positionConj(x, y) {
+    conjLastPos.x = x; conjLastPos.y = y;
     var c = conjEl();
     var pad = 14, margin = 8;
     var vw = window.innerWidth || document.documentElement.clientWidth;
@@ -735,6 +820,7 @@
     flip.classList.add('reload');
     renderWord($('#frontWord'), front, dir === 'es-en');
     renderWord($('#backWord'), back, dir === 'en-es');
+    setConjRevealHint($('#backConjHint'), e.es);
     setQuizVisibility('flip');
   }
 
@@ -841,6 +927,8 @@
     $('#typeVerdict').hidden = true;
     $('#typeGenderHint').hidden = true;
     $('#typeGenderHint').textContent = '';
+    $('#typeConjHint').hidden = true;
+    $('#typeConjHint').textContent = '';
     $('#typeNext').hidden = true;
     $('#typeVeto').hidden = true;
     sess.typed = 'idle';
@@ -956,6 +1044,7 @@
     inp.classList.add(ok ? 'ok' : 'bad');     /* instant: the typed word turns green/red */
     revealType(e, dir, ok ? 'ok' : 'miss');
     setGenderHint($('#typeGenderHint'), e.es, guess, ok && dir === 'en-es');
+    setConjRevealHint($('#typeConjHint'), e.es);
     inp.hidden = false;                       /* the colored answer stays above the reveal */
     /* wrong according to the app, but the learner may overrule (✋ / V) */
     $('#typeVeto').hidden = ok;
@@ -992,6 +1081,7 @@
     $('#typeInput').blur();
     $('#typeVeto').hidden = true;
     revealType(e, sess.curDir, 'peek');
+    setConjRevealHint($('#typeConjHint'), e.es);
     awaitType();
   }
 
@@ -1090,6 +1180,16 @@
   function renderChalList(hostId) {
     var wrap = document.getElementById(hostId || 'chalList');
     wrap.textContent = '';
+    if (CJ) {
+      var dt = el('button', 'chal-tile conj-drill-tile');
+      var di = el('span', 'chal-tile-icon');
+      di.appendChild(svgIcon('i-pencil'));
+      dt.appendChild(di);
+      dt.appendChild(el('span', 'chal-tile-name', 'Irregular verbs'));
+      dt.appendChild(el('span', 'chal-tile-sub', '10 forms'));
+      dt.addEventListener('click', startConjDrill);
+      wrap.appendChild(dt);
+    }
     var cands = C.challengeCandidates(state, entries(), settings.levels);
     cands.forEach(function (cand) {
       var def = cand.def;
@@ -1102,6 +1202,59 @@
       tile.addEventListener('click', function () { startChallenge(cand.key); });
       wrap.appendChild(tile);
     });
+  }
+
+  /* ---------------- irregular verb conjugation drill ---------------- */
+  function startConjDrill() {
+    if (!CJ) return;
+    var seen = {}, pool = [];
+    var all = entries();
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i];
+      var t = conjTable(e.es);
+      if (!t || t.defective || seen[t.base] || !isIrregVerb(t)) continue;
+      seen[t.base] = true;
+      pool.push({ e: e, t: t });
+    }
+    if (!pool.length) { toast('No irregular verbs available'); return; }
+    var picks = C.shuffle(pool).slice(0, Math.min(10, pool.length));
+    var tenseIdxs = [0, 1, 3, 5];   /* Present, Preterite, Future, Present subj. */
+    var qs = [];
+    picks.forEach(function (item) {
+      var ti = tenseIdxs[Math.floor(Math.random() * tenseIdxs.length)];
+      var tense = item.t.tenses && item.t.tenses[ti];
+      if (!tense || !tense.rows || !tense.rows.length) return;
+      var ri = Math.floor(Math.random() * tense.rows.length);
+      var row = tense.rows[ri];
+      var form = cellText(item.t, row[1]);
+      if (!form || form === '—') return;
+      qs.push({
+        id: item.e.id + ':' + ti + ':' + ri,
+        d: 'en-es',
+        es: form,
+        en: item.t.base + ' · ' + row[0] + ' (' + tense.label + ')',
+        verb: item.t.base,
+        gloss: item.e.en,
+        answer: form,
+        opts: [],
+        typed: true,
+        conjDrill: true
+      });
+    });
+    if (!qs.length) { toast('No irregular verbs available'); return; }
+    challenge = {
+      key: '__conj__',
+      isConjDrill: true,
+      qs: qs,
+      i: 0, correct: 0, streak: 0, best: 0, xp: 0, locked: false,
+      mainLen: qs.length, asked: qs.length, round: 0,
+      missed: [], allMissed: [], chInput: false, waiting: false
+    };
+    $('#chCluster').textContent = 'Irregular verbs';
+    $('#chCluster').prepend(svgIcon('i-pencil'));
+    show('scr-chal');
+    renderChalQ();
+    sndTic();
   }
 
   /* ---------------- cluster challenge ---------------- */
@@ -1142,9 +1295,10 @@
     var q = challenge.qs[challenge.i];
     hideConj();
     stopSpeech();                     /* a new question opens: silence the previous word */
-    $('#chDir').textContent =
-      (settings.ans === 'mix' ? (q.typed ? 'Typed · ' : 'Flashcard · ') : '') +
-      (q.d === 'es-en' ? 'Spanish → English' : 'English → Spanish') + (q.typed ? ' · type your answer' : '');
+    $('#chDir').textContent = q.conjDrill
+      ? ('Irregular verb · ' + q.gloss)
+      : ((settings.ans === 'mix' ? (q.typed ? 'Typed · ' : 'Flashcard · ') : '') +
+         (q.d === 'es-en' ? 'Spanish → English' : 'English → Spanish') + (q.typed ? ' · type your answer' : ''));
     /* challenge words stay untagged: no conjugation card in these rounds */
     renderWord($('#chWord'), q.d === 'es-en' ? q.es : q.en, q.d === 'es-en', true);
     var wrap = $('#chOpts');
@@ -1165,6 +1319,8 @@
       $('#chTypeVerdict').hidden = true;
       $('#chTypeGenderHint').hidden = true;
       $('#chTypeGenderHint').textContent = '';
+      $('#chTypeConjHint').hidden = true;
+      $('#chTypeConjHint').textContent = '';
       challenge.chInput = true;
       challenge.waiting = false;
       if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) inp.focus();
@@ -1257,7 +1413,9 @@
     challenge.locked = true;
     challenge.chInput = false;
     var target = q.d === 'es-en' ? q.en : q.es;
-    var ok = typedMatch(target, guess);
+    var ok = q.conjDrill
+      ? C.normalizeAnswer(target) === C.normalizeAnswer(guess)
+      : typedMatch(target, guess);
     var inp = $('#chTypeInput');
     inp.disabled = true;
     inp.blur();
@@ -1272,7 +1430,8 @@
       pushMissed(q);
     }
     revealChal(q, ok ? 'ok' : 'miss');
-    setGenderHint($('#chTypeGenderHint'), q.es, guess, ok && q.d === 'en-es');
+    setGenderHint($('#chTypeGenderHint'), q.es, guess, ok && q.d === 'en-es' && !q.conjDrill);
+    setConjRevealHint($('#chTypeConjHint'), q.conjDrill ? q.verb : q.es);
     inp.hidden = false;                 /* the colored answer stays above the reveal */
     /* wrong according to the app, but the learner may overrule (✋ / V) */
     $('#chTypeVeto').hidden = ok;
@@ -1318,6 +1477,7 @@
     challenge.missed.push(q);
     pushMissed(q);
     revealChal(q, 'peek');
+    setConjRevealHint($('#chTypeConjHint'), q.conjDrill ? q.verb : q.es);
     $('#chTypeInput').disabled = true;
     $('#chTypeInput').blur();
     $('#chTypeVeto').hidden = true;
@@ -1360,21 +1520,24 @@
     var asked = challenge.asked;
     var xp = 10 + 2 * challenge.correct + (challenge.best >= 8 ? 10 : challenge.best >= 5 ? 5 : 0);
     state.xp += xp;
-    var prev = state.chalDone[challenge.key] || { n: 0 };
-    state.chalDone[challenge.key] = { n: prev.n + 1 };
+    var chLabel = challenge.isConjDrill ? 'Irregular verbs' : C.CLUSTERS[challenge.key].label;
+    if (!challenge.isConjDrill) {
+      var prev = state.chalDone[challenge.key] || { n: 0 };
+      state.chalDone[challenge.key] = { n: prev.n + 1 };
+    }
     saveState();
     refreshPills();
 
-    $('#chdTitle').textContent = 'Challenge complete';
+    $('#chdTitle').textContent = challenge.isConjDrill ? 'Conjugation drill complete' : 'Challenge complete';
     $('#chdStats').textContent = '';
     $('#chdStats').appendChild(statBox('i-target', 'Score', challenge.correct + ' / ' + asked));
     $('#chdStats').appendChild(statBox('i-flame', 'Best streak', challenge.best));
     $('#chdStats').appendChild(statBox('i-star', 'XP earned', '+' + xp));
-    $('#chdStats').appendChild(statBox('i-layers', 'Cluster', C.CLUSTERS[challenge.key].label));
+    $('#chdStats').appendChild(statBox('i-layers', challenge.isConjDrill ? 'Drill' : 'Cluster', chLabel));
     /* recap of missed words */
     renderRecap(challenge.allMissed.map(function (q) { return { id: q.id, es: q.es, en: q.en }; }), 'chdRecapList', 'chdRecap');
     show('scr-chaldone');
-    toast('+' + xp + ' XP for the ' + C.CLUSTERS[challenge.key].label + ' challenge ⚡');
+    toast('+' + xp + ' XP for ' + chLabel + ' ⚡');
     challenge = null;
   }
 
@@ -1819,6 +1982,13 @@
       if (!$('#modal').hidden) {
         if (ev.key === 'Escape') closeModal();
         return;
+      }
+      /* T toggles compact <-> full conjugation card while one is visible */
+      if ((ev.key === 't' || ev.key === 'T') && !ev.metaKey && !ev.ctrlKey && !ev.altKey &&
+          conjCard && conjCard.classList.contains('show')) {
+        var tt = ev.target;
+        var isTyping = tt && (tt.tagName === 'INPUT' || tt.tagName === 'TEXTAREA');
+        if (!isTyping) { ev.preventDefault(); toggleConjMode(); return; }
       }
       /* S says the current Spanish word on demand — never while typing an answer */
       if ((ev.key === 's' || ev.key === 'S') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
