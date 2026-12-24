@@ -472,10 +472,6 @@ kbd {
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
   width: 100%;
-  max-height: 44dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 4px;
 }
 .chal-tile {
   border: 1px solid var(--line);
@@ -773,7 +769,6 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
   #scr-done .card.hero { grid-area: hero; }
   #scr-done .recap { grid-area: recap; }
   #scr-done .chal-list { grid-area: chal; }
-  #scr-start .chal-grid, #scr-done .chal-grid { max-height: min(62dvh, 540px); }
 }
 
 /* ---------------- mobile ---------------- */
