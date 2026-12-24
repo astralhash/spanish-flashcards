@@ -35,7 +35,7 @@
   ["la estación","station","b1"],
   ["el tren","train","b1"],
   ["el billete","ticket","b1"],
-  ["la cola","line","b1"],
+  ["la cola","queue, line, tail","b1"],
   ["el barrio","neighborhood","b1"],
   ["el centro","downtown","b1"],
   ["las afueras","outskirts","b1"],
