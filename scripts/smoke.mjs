@@ -103,6 +103,19 @@ for (const q of qs) {
   ok(new Set(q.opts.map((x) => x.toLowerCase())).size === 4, 'options unique');
 }
 ok(Core.buildChallenge(st, entries, ['b1'], 'farben', 'mix').length === 10, 'mix direction still 10 questions');
+{
+  const autoSt = Core.defaultState();
+  const sample = entries.filter((e) => e.cluster === 'farben');
+  autoSt.cards[sample[0].id] = { r: 1, l: 0, d: 1, e: 2.5, due: 0 };           /* graduated */
+  autoSt.cards[sample[1].id] = { r: 0, l: 0, d: 0, st: 1, e: 2.5, due: 0 };    /* in steps */
+  const chAuto = Core.buildChallenge(autoSt, entries, ['b1'], 'farben', 'auto', 12);
+  const qGrad = chAuto.find((q) => q.id === sample[0].id);
+  const qStep = chAuto.find((q) => q.id === sample[1].id);
+  const qNew = chAuto.find((q) => q.id === sample[2].id);
+  ok(qGrad && qGrad.d === 'en-es', 'auto challenge asks graduated card EN->ES');
+  ok(qStep && qStep.d === 'es-en', 'auto challenge asks in-steps card ES->EN');
+  ok(qNew && qNew.d === 'es-en', 'auto challenge asks new card ES->EN');
+}
 ok(Core.buildChallenge(st, entries, ['c2'], 'farben', 'es-en').length === 10, 'challenge draws from the whole deck, not just selected levels');
 
 /* no cooldown: clusters stay available right after being played */

@@ -264,7 +264,10 @@
     var qs = [];
     for (var w = 0; w < words.length; w++) {
       var word = words[w];
-      var d = dir === 'mix' ? (Math.random() < 0.5 ? 'es-en' : 'en-es') : dir;
+      var wc = state.cards[word.id];
+      var d = dir === 'mix' ? (Math.random() < 0.5 ? 'es-en' : 'en-es')
+            : dir === 'auto' ? (wc && wc.r > 0 && !inSteps(wc) ? 'en-es' : 'es-en')
+            : dir;
       qs.push(mcQuestion(pool, word, d));
     }
     return qs;

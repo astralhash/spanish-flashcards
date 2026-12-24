@@ -929,6 +929,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
           <div class="row seg-row">
             <span class="lbl">Direction</span>
             <div class="seg" id="dirSeg">
+              <button data-dir="auto">Auto</button>
               <button data-dir="es-en">ES → EN</button>
               <button data-dir="en-es">EN → ES</button>
               <button data-dir="mix">Mix</button>
@@ -1415,7 +1416,10 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
     var qs = [];
     for (var w = 0; w < words.length; w++) {
       var word = words[w];
-      var d = dir === 'mix' ? (Math.random() < 0.5 ? 'es-en' : 'en-es') : dir;
+      var wc = state.cards[word.id];
+      var d = dir === 'mix' ? (Math.random() < 0.5 ? 'es-en' : 'en-es')
+            : dir === 'auto' ? (wc && wc.r > 0 && !inSteps(wc) ? 'en-es' : 'es-en')
+            : dir;
       qs.push(mcQuestion(pool, word, d));
     }
     return qs;
@@ -2998,7 +3002,7 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
 
   function defaultSettings() {
     return {
-      levels: ['b1', 'b2'], dir: 'es-en', newPerDay: 20, sound: true, theme: null,
+      levels: ['b1', 'b2'], dir: 'auto', newPerDay: 20, sound: true, theme: null,
       ans: 'type', pretest: true, tts: true,
       /* speech: system-voice override ('' = auto-pick best), speed multiplier,
          and optional Kokoro HD neural voice (src/tts.js).
@@ -3063,7 +3067,10 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
   function show(id) {
     $$('.screen').forEach(function (s) { s.hidden = s.id !== id; });
   }
-  function dirOf() {
+  function dirOf(card) {
+    if (settings.dir === 'auto') {
+      return (card && card.r > 0 && !C.inSteps(card)) ? 'en-es' : 'es-en';
+    }
     if (settings.dir === 'mix') return Math.random() < 0.5 ? 'es-en' : 'en-es';
     return settings.dir;
   }
@@ -3553,14 +3560,16 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
 
     var optAns = settings.ans === 'type' ? 'Type it'
                : settings.ans === 'flip' ? 'Flashcard' : 'Mixed';
-    var optDir = settings.dir === 'es-en' ? 'ES → EN'
+    var optDir = settings.dir === 'auto' ? 'Auto'
+               : settings.dir === 'es-en' ? 'ES → EN'
                : settings.dir === 'en-es' ? 'EN → ES' : 'Mix';
     $('#optSummary').textContent = optAns + ' · ' + optDir;
     $('#firstRun').hidden = state.xp !== 0;
 
     /* one contextual "how to play" line — it matches the chosen answer style,
        so typed mode never shows flashcard instructions and vice versa */
-    var dirLabel = settings.dir === 'es-en' ? 'Spanish → English'
+    var dirLabel = settings.dir === 'auto' ? 'Auto (ES→EN new, EN→ES review)'
+                 : settings.dir === 'es-en' ? 'Spanish → English'
                  : settings.dir === 'en-es' ? 'English → Spanish' : 'mixed directions';
     var how;
     if (settings.ans === 'type') {
@@ -3659,7 +3668,7 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
     $('#qcount').textContent = (sess.i + 1) + ' / ' + sess.total;
     $('#qbarFill').style.width = (sess.i / sess.total * 100) + '%';
 
-    sess.curDir = dirOf();
+    sess.curDir = dirOf(card);
     /* silent WebGPU-only prefetch of the next card's HD audio */
     if (settings.tts && settings.hd && window.NeuralTTS && NeuralTTS.prefetchClip && NeuralTTS.backend && NeuralTTS.backend() === 'webgpu') {
       var nextE = entryById(sess.ids[sess.i + 1]);

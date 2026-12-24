@@ -35,7 +35,7 @@
 
   function defaultSettings() {
     return {
-      levels: ['b1', 'b2'], dir: 'es-en', newPerDay: 20, sound: true, theme: null,
+      levels: ['b1', 'b2'], dir: 'auto', newPerDay: 20, sound: true, theme: null,
       ans: 'type', pretest: true, tts: true,
       /* speech: system-voice override ('' = auto-pick best), speed multiplier,
          and optional Kokoro HD neural voice (src/tts.js).
@@ -100,7 +100,10 @@
   function show(id) {
     $$('.screen').forEach(function (s) { s.hidden = s.id !== id; });
   }
-  function dirOf() {
+  function dirOf(card) {
+    if (settings.dir === 'auto') {
+      return (card && card.r > 0 && !C.inSteps(card)) ? 'en-es' : 'es-en';
+    }
     if (settings.dir === 'mix') return Math.random() < 0.5 ? 'es-en' : 'en-es';
     return settings.dir;
   }
@@ -590,14 +593,16 @@
 
     var optAns = settings.ans === 'type' ? 'Type it'
                : settings.ans === 'flip' ? 'Flashcard' : 'Mixed';
-    var optDir = settings.dir === 'es-en' ? 'ES → EN'
+    var optDir = settings.dir === 'auto' ? 'Auto'
+               : settings.dir === 'es-en' ? 'ES → EN'
                : settings.dir === 'en-es' ? 'EN → ES' : 'Mix';
     $('#optSummary').textContent = optAns + ' · ' + optDir;
     $('#firstRun').hidden = state.xp !== 0;
 
     /* one contextual "how to play" line — it matches the chosen answer style,
        so typed mode never shows flashcard instructions and vice versa */
-    var dirLabel = settings.dir === 'es-en' ? 'Spanish → English'
+    var dirLabel = settings.dir === 'auto' ? 'Auto (ES→EN new, EN→ES review)'
+                 : settings.dir === 'es-en' ? 'Spanish → English'
                  : settings.dir === 'en-es' ? 'English → Spanish' : 'mixed directions';
     var how;
     if (settings.ans === 'type') {
@@ -696,7 +701,7 @@
     $('#qcount').textContent = (sess.i + 1) + ' / ' + sess.total;
     $('#qbarFill').style.width = (sess.i / sess.total * 100) + '%';
 
-    sess.curDir = dirOf();
+    sess.curDir = dirOf(card);
     /* silent WebGPU-only prefetch of the next card's HD audio */
     if (settings.tts && settings.hd && window.NeuralTTS && NeuralTTS.prefetchClip && NeuralTTS.backend && NeuralTTS.backend() === 'webgpu') {
       var nextE = entryById(sess.ids[sess.i + 1]);
