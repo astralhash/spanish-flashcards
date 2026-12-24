@@ -551,6 +551,9 @@ kbd {
 .bench-btn { padding: 6px 12px; font-size: .8rem; border-radius: var(--r-sm); }
 .bench-btn:disabled { opacity: .55; cursor: default; }
 .bench-res { font-variant-numeric: tabular-nums; }
+.backup-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.backup-row .secondary { padding: 8px 14px; font-size: .84rem; }
+.backup-file-lbl { cursor: pointer; }
 .field select, select {
   width: 100%; font: inherit; font-weight: 500; font-size: .88rem;
   color: var(--text); background: var(--surface);
@@ -681,6 +684,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
 .type-fb.fb-ok .reveal-a { color: var(--ok); }
 .type-fb.fb-bad .reveal-a { color: var(--bad); }
 .reveal-a .say-btn { font-size: .78em; }
+.gender-hint { font-size: .8rem; font-weight: 600; color: var(--warn); margin-top: 2px; }
 .type-next { margin-top: 2px; }
 
 .veto-btn {

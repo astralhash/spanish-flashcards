@@ -387,11 +387,32 @@
     });
   }
 
+  /* Silent WebGPU-only prefetch of a single upcoming clip into the session
+     clipCache. Never touches status, seq, audio, or the orb. */
+  function prefetchClip(text, opts) {
+    if (!text || kokoro.backend !== 'webgpu' || !kokoro.tts) return;
+    opts = opts || {};
+    var meta = VOICES[opts.voice] || VOICES[DEFAULT_VOICE];
+    var key = meta.voice + '\x00' + String(text);
+    if (clipCache.has(key)) return;
+    enqueue(function () {
+      if (clipCache.has(key) || kokoro.backend !== 'webgpu' || !kokoro.tts) return null;
+      return kokoro.phonemizeEs(text).then(function (ps) {
+        if (!ps || clipCache.has(key)) return null;
+        var ids = kokoro.tts.tokenizer(ps, { truncation: true }).input_ids;
+        return kokoro.tts.generate_from_ids(ids, { voice: meta.voice, speed: 1 });
+      }).then(function (raw) {
+        if (raw) clipPut(key, raw.toBlob());
+      }).catch(function () { /* best-effort */ });
+    });
+  }
+
   window.NeuralTTS = {
     voices: VOICES,
     backend: function () { return kokoro.backend; },
     lastTiming: function () { return lastTiming; },
     benchmark: benchmark,
+    prefetchClip: prefetchClip,
     speak: speak,
     stop: stop,
     prefetch: prefetch,

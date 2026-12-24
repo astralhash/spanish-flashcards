@@ -748,8 +748,13 @@ ok($$('#preOpts button').length === 4, 'pretest has 4 options');
     'HD hint and status hidden when browser voice is selected');
   ok(window.NeuralTTS && Object.keys(window.NeuralTTS.voices).every((id) => id.startsWith('kokoro-')),
     'NeuralTTS exposes only Kokoro voices');
-  ok(typeof window.NeuralTTS.speak === 'function' && typeof window.NeuralTTS.prefetch === 'function',
-    'NeuralTTS.speak + prefetch exposed');
+  ok(typeof window.NeuralTTS.speak === 'function' && typeof window.NeuralTTS.prefetch === 'function' &&
+    typeof window.NeuralTTS.prefetchClip === 'function',
+    'NeuralTTS.speak + prefetch + prefetchClip exposed');
+  ok(!!doc.querySelector('#exportBtn') && !!doc.querySelector('#restoreInput'),
+    'backup export + restore controls present');
+  ok(!!doc.querySelector('#typeGenderHint') && !!doc.querySelector('#chTypeGenderHint'),
+    'gentle gender reminder elements present');
 
   const ta = doc.querySelector('#importArea');
   ta.value = 'la estrella de mar | starfish | b1 | tiere\n["el casco urbano","city center","b2"]\n';

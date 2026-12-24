@@ -697,6 +697,11 @@
     $('#qbarFill').style.width = (sess.i / sess.total * 100) + '%';
 
     sess.curDir = dirOf();
+    /* silent WebGPU-only prefetch of the next card's HD audio */
+    if (settings.tts && settings.hd && window.NeuralTTS && NeuralTTS.prefetchClip && NeuralTTS.backend && NeuralTTS.backend() === 'webgpu') {
+      var nextE = entryById(sess.ids[sess.i + 1]);
+      if (nextE) NeuralTTS.prefetchClip(nextE.es, { voice: settings.hdVoice });
+    }
     var useType = settings.ans === 'type' || (settings.ans === 'mix' && Math.random() < 0.5);
     if (useType) { renderTypeCard(e); return; }
     if (settings.pretest && neverSeen(e)) { renderPretest(e); return; }
@@ -829,6 +834,8 @@
     inp.classList.remove('ok', 'bad');
     $('#typeFb').hidden = true;
     $('#typeVerdict').hidden = true;
+    $('#typeGenderHint').hidden = true;
+    $('#typeGenderHint').textContent = '';
     $('#typeNext').hidden = true;
     $('#typeVeto').hidden = true;
     sess.typed = 'idle';
@@ -908,6 +915,27 @@
     grade(sess.typed === 'ok' ? 2 : 0);
   }
 
+  /* gentle non-blocking article/gender reminder on correct EN→ES typed answers */
+  function genderHintText(targetEs, guess) {
+    var artRe = /^(el|la|los|las|un|una|unos|unas)\s+/i;
+    var tm = String(targetEs || '').trim().match(artRe);
+    if (!tm) return '';
+    var tArt = tm[1].toLowerCase();
+    var isMasc = tArt === 'el' || tArt === 'los' || tArt === 'un' || tArt === 'unos';
+    var gm = String(guess || '').trim().match(artRe);
+    if (!gm) return 'Article: ' + targetEs + ' (' + (isMasc ? 'masc.' : 'fem.') + ')';
+    var gArt = gm[1].toLowerCase();
+    var gMasc = gArt === 'el' || gArt === 'los' || gArt === 'un' || gArt === 'unos';
+    if (gMasc !== isMasc) return 'Gender note: ' + targetEs + ' is ' + (isMasc ? 'masculine' : 'feminine');
+    return '';
+  }
+  function setGenderHint(node, targetEs, guess, show) {
+    if (!node) return;
+    var txt = show ? genderHintText(targetEs, guess) : '';
+    node.textContent = txt;
+    node.hidden = !txt;
+  }
+
   function checkType() {
     if (!sess || sess.typed !== 'idle') return;
     var e = entryById(sess.ids[sess.i]);
@@ -922,6 +950,7 @@
     inp.classList.remove('ok', 'bad');
     inp.classList.add(ok ? 'ok' : 'bad');     /* instant: the typed word turns green/red */
     revealType(e, dir, ok ? 'ok' : 'miss');
+    setGenderHint($('#typeGenderHint'), e.es, guess, ok && dir === 'en-es');
     inp.hidden = false;                       /* the colored answer stays above the reveal */
     /* wrong according to the app, but the learner may overrule (✋ / V) */
     $('#typeVeto').hidden = ok;
@@ -1128,6 +1157,8 @@
       fb.hidden = true;
       fb.classList.remove('fb-ok', 'fb-bad');
       $('#chTypeVerdict').hidden = true;
+      $('#chTypeGenderHint').hidden = true;
+      $('#chTypeGenderHint').textContent = '';
       challenge.chInput = true;
       challenge.waiting = false;
       if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) inp.focus();
@@ -1145,6 +1176,10 @@
     }
     $('#chCount').textContent = (challenge.i + 1) + ' / ' + challenge.qs.length;
     $('#chBarFill').style.width = (challenge.i / challenge.qs.length * 100) + '%';
+    if (settings.tts && settings.hd && window.NeuralTTS && NeuralTTS.prefetchClip && NeuralTTS.backend && NeuralTTS.backend() === 'webgpu') {
+      var nextQ = challenge.qs[challenge.i + 1];
+      if (nextQ) NeuralTTS.prefetchClip(nextQ.es, { voice: settings.hdVoice });
+    }
     var card = $('#chal-q-card');
     if (card) { card.classList.remove('reload'); void card.offsetWidth; card.classList.add('reload'); }
     challenge.locked = false;
@@ -1231,6 +1266,7 @@
       pushMissed(q);
     }
     revealChal(q, ok ? 'ok' : 'miss');
+    setGenderHint($('#chTypeGenderHint'), q.es, guess, ok && q.d === 'en-es');
     inp.hidden = false;                 /* the colored answer stays above the reveal */
     /* wrong according to the app, but the learner may overrule (✋ / V) */
     $('#chTypeVeto').hidden = ok;
@@ -1347,6 +1383,7 @@
     fillVoiceUI();
     refreshVoices();          /* voices may have loaded since last open */
     $('#importMsg').textContent = '';
+    if ($('#backupMsg')) $('#backupMsg').textContent = '';
   }
   function closeModal() { $('#modal').hidden = true; }
 
@@ -1674,6 +1711,62 @@
       saveSettings();
     });
     $('#importBtn').addEventListener('click', doImport);
+    $('#exportBtn').addEventListener('click', function () {
+      var payload = {
+        app: 'VocabES',
+        v: 1,
+        exportedAt: new Date().toISOString(),
+        state: state,
+        settings: settings,
+        alts: alts
+      };
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'vocabes-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      $('#backupMsg').textContent = '✓ Backup downloaded';
+    });
+    $('#restoreInput').addEventListener('change', function (ev) {
+      var file = ev.target && ev.target.files && ev.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(String(reader.result || ''));
+          if (!data || typeof data !== 'object' || !data.state || typeof data.state.cards !== 'object') {
+            throw new Error('not a valid VocabES backup');
+          }
+          state = Object.assign(C.defaultState(), data.state);
+          if (data.settings && typeof data.settings === 'object') {
+            settings = Object.assign(defaultSettings(), data.settings);
+            delete settings.hdEngine;
+            if (window.NeuralTTS && !NeuralTTS.voices[settings.hdVoice]) settings.hdVoice = 'kokoro-ef_dora';
+            saveSettings();
+          }
+          if (data.alts && typeof data.alts === 'object') {
+            alts = data.alts;
+            saveAlts();
+          }
+          ENTS = null;
+          saveState();
+          refreshPills();
+          renderStart();
+          fillVoiceUI();
+          applyTheme(settings.theme);
+          $('#backupMsg').textContent = '✓ Backup restored';
+          toast('Backup restored');
+        } catch (err) {
+          $('#backupMsg').textContent = '⚠ ' + ((err && err.message) || err);
+        }
+        ev.target.value = '';
+      };
+      reader.readAsText(file);
+    });
     $('#resetProgress').addEventListener('click', function () {
       if (!confirm('Reset all learning progress? Imported words stay.')) return;
       state.cards = {}; state.chalDone = {}; state.xp = 0; state.total = 0; state.correct = 0; state.streak = 0; state.best = 0;
