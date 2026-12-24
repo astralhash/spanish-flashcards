@@ -60,9 +60,176 @@
   function loadState() {
     try { var s = JSON.parse(localStorage.getItem(LS_KEY + '.state') || 'null'); return s; } catch (e) { return null; }
   }
+  var syncCfg = loadSyncCfg();
+  var syncPushTimer = null;
+  function loadSyncCfg() {
+    try {
+      var s = JSON.parse(localStorage.getItem(LS_KEY + '.sync') || '{}');
+      return { token: s.token || '', gistId: s.gistId || '', auto: !!s.auto, lastSync: s.lastSync || 0 };
+    } catch (e) { return { token: '', gistId: '', auto: false, lastSync: 0 }; }
+  }
+  function saveSyncCfg() {
+    try { localStorage.setItem(LS_KEY + '.sync', JSON.stringify(syncCfg)); } catch (e) {}
+  }
+  function syncStatus(msg) {
+    var n = $('#syncMsg');
+    if (n) n.textContent = msg;
+  }
+  function fillSyncUI() {
+    if (!$('#syncToken')) return;
+    $('#syncToken').value = syncCfg.token || '';
+    $('#syncGistId').value = syncCfg.gistId || '';
+    $('#syncAuto').checked = !!syncCfg.auto;
+    if (syncCfg.lastSync) {
+      syncStatus('Last synced: ' + new Date(syncCfg.lastSync).toLocaleString());
+    }
+  }
+  function readSyncInputs() {
+    if ($('#syncToken')) syncCfg.token = $('#syncToken').value.trim();
+    if ($('#syncGistId')) syncCfg.gistId = $('#syncGistId').value.trim();
+    if ($('#syncAuto')) syncCfg.auto = $('#syncAuto').checked;
+    saveSyncCfg();
+  }
+  function syncHeaders() {
+    return {
+      'Authorization': 'token ' + syncCfg.token,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+  }
+  function applyBackupData(data) {
+    if (!data || typeof data !== 'object' || !data.state || typeof data.state.cards !== 'object') {
+      throw new Error('not a valid VocabES backup');
+    }
+    state = Object.assign(C.defaultState(), data.state);
+    if (data.settings && typeof data.settings === 'object') {
+      settings = Object.assign(defaultSettings(), data.settings);
+      delete settings.hdEngine;
+      if (window.NeuralTTS && !NeuralTTS.voices[settings.hdVoice]) settings.hdVoice = 'kokoro-ef_dora';
+      saveSettings();
+    }
+    if (data.alts && typeof data.alts === 'object') {
+      alts = data.alts;
+      saveAlts();
+    }
+    ENTS = null;
+    try { localStorage.setItem(LS_KEY + '.state', JSON.stringify(state)); } catch (e) {}
+    refreshPills();
+    renderStart();
+    fillVoiceUI();
+    applyTheme(settings.theme);
+  }
+  function makeBackupPayload() {
+    return {
+      app: 'VocabES',
+      v: 1,
+      updatedAt: Date.now(),
+      exportedAt: new Date().toISOString(),
+      state: state,
+      settings: settings,
+      alts: alts
+    };
+  }
+  function syncPush(quiet) {
+    readSyncInputs();
+    if (!syncCfg.token) { if (!quiet) syncStatus('⚠ Paste your GitHub token first.'); return Promise.resolve(); }
+    if (!quiet) syncStatus('Pushing…');
+    var payload = makeBackupPayload();
+    var files = { 'vocabes-sync.json': { content: JSON.stringify(payload, null, 2) } };
+    var url = syncCfg.gistId
+      ? 'https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId)
+      : 'https://api.github.com/gists';
+    var method = syncCfg.gistId ? 'PATCH' : 'POST';
+    var body = syncCfg.gistId
+      ? { files: files }
+      : { description: 'VocabES progress sync (private)', public: false, files: files };
+    return fetch(url, { method: method, headers: syncHeaders(), body: JSON.stringify(body) })
+      .then(function (res) {
+        if (!res.ok) throw new Error('GitHub HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (g) {
+        if (g && g.id) {
+          syncCfg.gistId = g.id;
+          if ($('#syncGistId')) $('#syncGistId').value = g.id;
+        }
+        syncCfg.lastSync = payload.updatedAt;
+        saveSyncCfg();
+        syncStatus('✓ Pushed · ' + new Date(syncCfg.lastSync).toLocaleTimeString());
+      })
+      .catch(function (err) {
+        syncStatus('⚠ Push failed: ' + ((err && err.message) || err));
+      });
+  }
+  function syncPull(quiet) {
+    readSyncInputs();
+    if (!syncCfg.token || !syncCfg.gistId) {
+      if (!quiet) syncStatus('⚠ Enter both your GitHub token and Gist ID to pull.');
+      return Promise.resolve();
+    }
+    if (!quiet) syncStatus('Pulling…');
+    return fetch('https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId), {
+      headers: { 'Authorization': 'token ' + syncCfg.token, 'Accept': 'application/vnd.github+json' }
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('GitHub HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (g) {
+        var f = g && g.files && g.files['vocabes-sync.json'];
+        if (!f || !f.content) throw new Error('vocabes-sync.json not found in Gist');
+        var data = JSON.parse(f.content);
+        applyBackupData(data);
+        syncCfg.lastSync = Number(data.updatedAt) || Date.now();
+        saveSyncCfg();
+        syncStatus('✓ Pulled · ' + new Date(syncCfg.lastSync).toLocaleTimeString());
+      })
+      .catch(function (err) {
+        syncStatus('⚠ Pull failed: ' + ((err && err.message) || err));
+      });
+  }
+  function syncSmart(quiet) {
+    readSyncInputs();
+    if (!syncCfg.token) { if (!quiet) syncStatus('⚠ Paste your GitHub token first.'); return Promise.resolve(); }
+    if (!syncCfg.gistId) return syncPush(quiet);
+    if (!quiet) syncStatus('Syncing…');
+    return fetch('https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId), {
+      headers: { 'Authorization': 'token ' + syncCfg.token, 'Accept': 'application/vnd.github+json' }
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('GitHub HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (g) {
+        var f = g && g.files && g.files['vocabes-sync.json'];
+        if (!f || !f.content) return syncPush(quiet);
+        var data = JSON.parse(f.content);
+        var remoteTs = Number(data.updatedAt) || 0;
+        if (remoteTs > (syncCfg.lastSync || 0)) {
+          applyBackupData(data);
+          syncCfg.lastSync = remoteTs;
+          saveSyncCfg();
+          syncStatus('✓ Synced (pulled newer) · ' + new Date(syncCfg.lastSync).toLocaleTimeString());
+          return;
+        }
+        return syncPush(quiet);
+      })
+      .catch(function (err) {
+        syncStatus('⚠ Sync failed: ' + ((err && err.message) || err));
+      });
+  }
+  function scheduleAutoPush() {
+    if (!syncCfg.auto || !syncCfg.token || !syncCfg.gistId) return;
+    clearTimeout(syncPushTimer);
+    syncPushTimer = setTimeout(function () { syncPush(true); }, 3500);
+  }
+
   function saveState() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () { try { localStorage.setItem(LS_KEY + '.state', JSON.stringify(state)); } catch (e) {} }, 220);
+    saveTimer = setTimeout(function () {
+      try { localStorage.setItem(LS_KEY + '.state', JSON.stringify(state)); } catch (e) {}
+      scheduleAutoPush();
+    }, 220);
   }
 
   /* ---- vetted answer alternatives ---- */
@@ -1553,6 +1720,7 @@
     refreshVoices();          /* voices may have loaded since last open */
     $('#importMsg').textContent = '';
     if ($('#backupMsg')) $('#backupMsg').textContent = '';
+    fillSyncUI();
   }
   function closeModal() { $('#modal').hidden = true; }
 
@@ -1883,14 +2051,7 @@
     });
     $('#importBtn').addEventListener('click', doImport);
     $('#exportBtn').addEventListener('click', function () {
-      var payload = {
-        app: 'VocabES',
-        v: 1,
-        exportedAt: new Date().toISOString(),
-        state: state,
-        settings: settings,
-        alts: alts
-      };
+      var payload = makeBackupPayload();
       var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
@@ -1908,27 +2069,7 @@
       var reader = new FileReader();
       reader.onload = function () {
         try {
-          var data = JSON.parse(String(reader.result || ''));
-          if (!data || typeof data !== 'object' || !data.state || typeof data.state.cards !== 'object') {
-            throw new Error('not a valid VocabES backup');
-          }
-          state = Object.assign(C.defaultState(), data.state);
-          if (data.settings && typeof data.settings === 'object') {
-            settings = Object.assign(defaultSettings(), data.settings);
-            delete settings.hdEngine;
-            if (window.NeuralTTS && !NeuralTTS.voices[settings.hdVoice]) settings.hdVoice = 'kokoro-ef_dora';
-            saveSettings();
-          }
-          if (data.alts && typeof data.alts === 'object') {
-            alts = data.alts;
-            saveAlts();
-          }
-          ENTS = null;
-          saveState();
-          refreshPills();
-          renderStart();
-          fillVoiceUI();
-          applyTheme(settings.theme);
+          applyBackupData(JSON.parse(String(reader.result || '')));
           $('#backupMsg').textContent = '✓ Backup restored';
           toast('Backup restored');
         } catch (err) {
@@ -1938,6 +2079,12 @@
       };
       reader.readAsText(file);
     });
+    $('#syncToken').addEventListener('change', readSyncInputs);
+    $('#syncGistId').addEventListener('change', readSyncInputs);
+    $('#syncAuto').addEventListener('change', readSyncInputs);
+    $('#syncNowBtn').addEventListener('click', function () { this.blur(); syncSmart(false); });
+    $('#syncPushBtn').addEventListener('click', function () { this.blur(); syncPush(false); });
+    $('#syncPullBtn').addEventListener('click', function () { this.blur(); syncPull(false); });
     $('#resetProgress').addEventListener('click', function () {
       if (!confirm('Reset all learning progress? Imported words stay.')) return;
       state.cards = {}; state.chalDone = {}; state.xp = 0; state.total = 0; state.correct = 0; state.streak = 0; state.best = 0;
@@ -2059,6 +2206,7 @@
 
     renderStart();
     refreshPills();
+    if (syncCfg.auto && syncCfg.token && syncCfg.gistId) syncSmart(true);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

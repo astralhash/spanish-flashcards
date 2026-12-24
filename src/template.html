@@ -308,7 +308,7 @@
       </div>
 
       <div class="set-section">
-        <div class="set-h">Backup</div>
+        <div class="set-h">Backup &amp; Sync</div>
         <div class="field">
           <div class="backup-row">
             <button id="exportBtn" class="secondary" type="button">Export backup</button>
@@ -316,6 +316,30 @@
             <input id="restoreInput" type="file" accept="application/json,.json" hidden>
           </div>
           <span id="backupMsg" class="muted small"></span>
+        </div>
+
+        <div class="field sync-box">
+          <div class="sync-title">GitHub Gist sync <span class="muted small">(private, optional)</span></div>
+          <input id="syncToken" class="sync-input" type="password" autocomplete="off" spellcheck="false" placeholder="GitHub classic token (ghp_… with gist scope)">
+          <input id="syncGistId" class="sync-input" type="text" autocomplete="off" spellcheck="false" placeholder="Gist ID (auto-created on first push)">
+          <div class="backup-row">
+            <button id="syncNowBtn" class="secondary" type="button">Sync now</button>
+            <button id="syncPushBtn" class="ghost" type="button">Push</button>
+            <button id="syncPullBtn" class="ghost" type="button">Pull</button>
+          </div>
+          <label class="field check small"><input type="checkbox" id="syncAuto"> Auto-sync on open and after saves</label>
+          <span id="syncMsg" class="muted small"></span>
+          <details class="sync-help">
+            <summary>How to create a token (30 seconds)</summary>
+            <ol>
+              <li>Open <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a> (classic token).</li>
+              <li>Give it a name (e.g. <code>VocabES</code>) and check <b>only</b> <code>gist</code> — leave everything else unchecked.</li>
+              <li>Click <b>Generate token</b>, copy the <code>ghp_…</code> string, and paste it above.</li>
+              <li>Click <b>Sync now</b> — a <b>secret</b> Gist (<code>vocabes-sync.json</code>) is created automatically and its ID fills in above.</li>
+              <li>On your other device, paste the same token + Gist ID and click <b>Pull</b> (or <b>Sync now</b>).</li>
+            </ol>
+            <p class="muted small">You can have as many Gists as you want on one GitHub account. Your token stays only in this browser's <code>localStorage</code> and is never uploaded or included in JSON backups. Nothing is published publicly.</p>
+          </details>
         </div>
       </div>
 

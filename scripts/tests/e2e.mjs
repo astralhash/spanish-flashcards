@@ -754,6 +754,9 @@ ok($$('#preOpts button').length === 4, 'pretest has 4 options');
     'NeuralTTS.speak + prefetch + prefetchClip exposed');
   ok(!!doc.querySelector('#exportBtn') && !!doc.querySelector('#restoreInput'),
     'backup export + restore controls present');
+  ok(!!doc.querySelector('#syncToken') && !!doc.querySelector('#syncGistId') &&
+    !!doc.querySelector('#syncNowBtn') && !!doc.querySelector('#syncAuto'),
+    'GitHub Gist sync controls present');
   ok(!!doc.querySelector('#typeGenderHint') && !!doc.querySelector('#chTypeGenderHint'),
     'gentle gender reminder elements present');
 
