@@ -402,6 +402,10 @@
     var gIsNum = /^\d+$/.test(g);
     if (!gIsNum && g.length < 2) return false;
     if (baseMatch(t, g)) return true;
+    /* parenthetical disambiguations ("husband (colloquial)", "to save (money)",
+       "to listen (to)"): accept the clean base form without requiring the note */
+    var tp = normalizeAnswer(String(target == null ? '' : target).replace(/\s*\([^()]*\)/g, ' '));
+    if (tp && tp !== t && baseMatch(tp, g)) return true;
     /* numbers: a parenthesized digit is an alternative, not an extra word —
        "ten (10)" is answered by "ten" or "10" */
     var tw = normalizeAnswer(stripNumParens(target));

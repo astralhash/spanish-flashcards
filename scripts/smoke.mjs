@@ -191,6 +191,9 @@ ok(!Core.answerMatches('beanie, winter hat', 'cap'), 'rejects a word absent from
 ok(!Core.answerMatches('beanie, winter hat', 'winter'), 'rejects a truncated synonym');
 ok(Core.answerMatches('to be (location, state)', 'to be (location, state)'), 'parenthesized gloss matches itself');
 ok(!Core.answerMatches('to be (location, state)', 'state'), 'a comma inside parentheses does not split synonyms');
+ok(Core.answerMatches('husband (colloquial)', 'husband'), 'base form matches without parenthetical note');
+ok(Core.answerMatches('to save (money)', 'save'), 'verb base form matches without parenthetical note');
+ok(Core.answerMatches('unemployment (Spain)', 'unemployment'), 'noun base form matches without region note');
 
 if (fails) { console.error('\n' + fails + ' FAILURE(S)'); process.exit(1); }
 console.log('\nSMOKE OK — core logic verified');
