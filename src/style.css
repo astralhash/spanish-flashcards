@@ -283,6 +283,8 @@ h2 {
 .opt-caret { color: var(--muted); font-size: .8rem; transition: transform var(--dur); }
 .options[open] .opt-caret { transform: rotate(180deg); }
 .options-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 14px 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+.opt-note { width: 100%; font-size: .78rem; line-height: 1.5; color: var(--muted); text-align: left; margin-top: -2px; text-wrap: pretty; }
+.opt-note b { color: var(--text); font-weight: 600; }
 .first-run {
   font-size: .84rem; color: var(--text); width: 100%;
   background: var(--accent-soft);

@@ -293,6 +293,8 @@ h2 {
 .opt-caret { color: var(--muted); font-size: .8rem; transition: transform var(--dur); }
 .options[open] .opt-caret { transform: rotate(180deg); }
 .options-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 14px 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+.opt-note { width: 100%; font-size: .78rem; line-height: 1.5; color: var(--muted); text-align: left; margin-top: -2px; text-wrap: pretty; }
+.opt-note b { color: var(--text); font-weight: 600; }
 .first-run {
   font-size: .84rem; color: var(--text); width: 100%;
   background: var(--accent-soft);
@@ -924,6 +926,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
               <button data-ans="mix"><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg>Mixed</button>
               <button data-ans="flip"><svg class="ic" aria-hidden="true"><use href="#i-cards"/></svg>Flashcard</button>
             </div>
+            <p class="opt-note"><b>Type it (recommended):</b> active recall beats recognition for long-term memory — empty <kbd>Enter</kbd> peeks instantly. <b>Mixed</b> alternates formats; <b>Flashcard</b> is fastest on mobile.</p>
           </div>
 
           <div class="row seg-row">
@@ -934,6 +937,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
               <button data-dir="en-es">EN → ES</button>
               <button data-dir="mix">Mix</button>
             </div>
+            <p class="opt-note"><b>Auto (recommended):</b> asks new words <b>ES → EN</b> to build meaning first, then flips graduated words to <b>EN → ES</b> for speaking recall. <b>ES → EN</b> favors reading/listening; <b>EN → ES</b> favors speaking; <b>Mix</b> randomizes both.</p>
           </div>
         </div>
       </details>
