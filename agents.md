@@ -11,13 +11,6 @@ node scripts/build.mjs              # validate data, merge, inline -> index.html
 node scripts/smoke.mjs              # core logic unit tests
 node scripts/conj-test.mjs          # conjugation battery
 node scripts/tests/e2e.mjs          # jsdom UI e2e (deps in scripts/tests: npm i)
-node scripts/tests/tts-transfer-test.mjs   # Supertonic infer under ort's
-                                    # buffer-TRANSFER rules (stubbed ort: model
-                                    # bytes neutered per create, tensor data
-                                    # neutered per run — any reuse throws)
-node scripts/tests/tts-opfs-test.mjs        # Supertonic model/word cache must
-                                    # persist in OPFS (flattened names; fake
-                                    # OPFS backed by a real temp dir)
 ```
 
 If `node` isn't on PATH, use `/opt/homebrew/bin/node`.
@@ -140,21 +133,7 @@ to hit round totals — exceeding targets is fine.
    engine status ('loading' = synthesizing), the `hdPlaying` flag (playback —
    `audio.play()` resolves at playback START, so status alone never sees the
    playing phase) and `hdWanted` (speak issued but not started yet), capped
-   at 10 s (a first-use Supertonic synthesis can take seconds on WASM; cutting
-   it there detaches the generation and the word never sounds — only a wedged
-   engine/stuck audio element may pass the cap).
-  While the Supertonic pre-heat batch is running, the quiz plays **cached
-  audio only**: `speak()` in app.js gates on `NeuralTTS.hasCachedWord(text,
-  {voice, rate})` (memory or OPFS hit for that voice/rate key) and stays
-  silent for uncached words — synthesizing one mid-warm would contend for the
-  single ort proxy worker. The check is asynchronous, so if the warm ENDS while
-  it is in flight the word is spoken normally (`!warmJob` fallback) instead of
-  falling into the silence gap. An uncached word (and every word of a quiz that
-  starts mid-warm, via `warmJob.prioritize(esWords)`) jumps to the FRONT of
-  the warm queue, so the next reveal plays from cache within moments. The
-  warm's own status lines (compiles/downloads) are batch progress: while
-  `warmJob` is set the quiz orb ignores engine status (no spinner) and
-  `ttsBusy()` reads false; both resync when the warm ends.
+   at 10 s.
 - **Rating keys**: `1`–`4` grade everywhere a 4-option gesture exists
   (flashcard answer face, pretest picks, challenge MC). The right-hand home
   row does the same on any layout — `j`→again, `k`→hard, `l`→good, `ö`→easy
@@ -167,153 +146,30 @@ to hit round totals — exceeding targets is fine.
   the "words to watch" recap; challenges replay missed items once in a final
   round (`challenge.missed`/`allMissed`, one replay round max).
 
-## HD voice engines (src/tts.js)
+## HD voice engine (src/tts.js)
 
-`window.NeuralTTS` exposes three lazily-imported engines behind one interface:
-`speak(text, {voice, rate})` · `stop()` · `prefetch(id, cb)` · `status()` ·
-`onStatus(fn)` · `onAudio(fn)` · `clearWordCache()` · `voices`
-(`{id -> {engine, voice, group, label}}`) · `engines` + `engineOrder`.
-Settings renders a two-step picker: HD model dropdown (`#setHdEngine`,
-`settings.hdEngine`) then the voices of that model (`#setHdVoice`,
-`settings.hdVoice`); stored settings from before `hdEngine` existed backfill
-it from the voice. One serialized job queue (`enqueue`); every
-speak carries a `seq` token and stale results are dropped, never played.
-`stop()` — the app's `stopSpeech()` on card render, plus the settings
-switches — also bumps the token: narration the learner walked away from never
-plays. A stale **Supertonic first-use** generation is not aborted: it releases
-the queue at the next stage boundary and finishes detached (a re-click on the
-same word joins it via a pending-generation registry instead of synthesizing
-twice), still caching the word — and the joiner plays the freshly synthesized
-blob for its own current token exactly when the original token never played it
-(the gen resolves `{blob, played}`; before this fix a joiner got `play()`'s
-resolved value, undefined, and dropped the narration). The queue hold of one
-first-use generation is bounded (`GATE_MAX_MS`, 120 s): a wedged ort proxy
-must not deadlock the serialized speak queue forever. The rolling prefetch
-window is created with `onlyIfReady: true` and skips entirely while
-`supersonic.compiled` is false — the window must never pay the first compile
-(a reveal needs to win the shared `compileSlot` lock itself; a warm-worker
-compile first = silent first cards for minutes).
-Failures degrade to silence (HD-or-silence policy in `speak()` in app.js).
-HD is strictly opt-in (`settings.hd: false` default).
+`window.NeuralTTS` exposes one lazily-imported neural engine (**Kokoro-82M**)
+behind a small interface: `speak(text, {voice, rate})` · `stop()` ·
+`prefetch(id, cb)` · `status()` · `onStatus(fn)` · `onAudio(fn)` · `voices`
+(`{id -> {voice, label}}`). Settings renders a single unified voice dropdown
+(`#setVoice`) with two `<optgroup>`s: Kokoro HD voices (`hd:<id>`) and browser
+built-in Web Speech API voices (`sys:<voiceURI>`). One serialized job queue
+(`enqueue`); every speak carries a `seq` token and stale results are dropped,
+never played. `stop()` — called on card render and settings switches — also
+bumps the token. Failures degrade to silence (HD-or-silence policy in
+`speak()` in app.js). Default is the browser voice (`settings.hd: false`).
 
 - **Kokoro-82M** (`kokoro-js@1.2.1` from jsDelivr `+esm`, model
   `onnx-community/Kokoro-82M-v1.0-ONNX`, dtype `q8` / device `wasm`, ~90 MB
   shared by all voices, 24 kHz). kokoro-js only phonemizes English, so Spanish
   goes through **ephone** (`ephone@1.0.2/ephone.js` + Romance pack `lang/roa.js`,
-  ~0.7 MB, voice `es` = Castilian) and into the model via the public
-  `generate_from_ids(tokenizer(ps), {voice})` — mirrors the official Kokoro
-  Spanish pipeline (misaki EspeakG2P). Phonemes are validated against the
-  model vocab via `tokenizer.decode` round-trip. Voices: `ef_dora`,
-  `em_alex`, `em_santa` (fetched as `.bin` from the model repo, cached by
-  kokoro-js). Accent: natural but Latin-American tint — say so in labels.
-- **Supertonic 3** (raw ONNX on `onnxruntime-web`, `ort.all.bundle.min.mjs`,
-  WebGPU preferred with automatic WASM fallback). Assets from
-  `Supertone/supertonic-3` on HF: 4 ONNX files (~380 MB total — the vector
-  estimator alone is ~245 MB) + `tts.json` + `unicode_indexer.json` + per-voice
-  `voice_styles/{F1..F5,M1..M5}.json` (~285 KB each). Text preprocessing is
-  pure JS (`prep()`: NFKD, emoji strip, `<es>…</es>` tag, codepoint→id via the
-  indexer); inference is duration predictor → text encoder → 8-step
-  flow-matching loop (`ST_STEPS`) → vocoder → float32 @44.1 kHz, WAV-encoded
-  by `wavBlob()`. `settings.rate` maps to the native `speed` param (0.7–2.0).
-  Assets are fetched with size-weighted progress and cached in OPFS
-  (`supertonic` dir, best-effort — falls back to no-cache on file://). Session
-  compile shows per-model progress (`(1/4 duration predictor)` … `(4/4
-  vocoder)`) because the vector estimator can take minutes on WASM. Accent:
-  studio quality but neutral (not peninsular). Upstream repo is archived
-  (2026-07); weights frozen on HF under OpenRAIL-M. **ort proxy transfer
-  rules** (both verified in the minified 1.29.0 bundle): the wasm proxy
-  **transfers the model ArrayBuffer to its worker on every
-  `InferenceSession.create`** — even a failed create — so `session()` hands
-  each attempt a private `buf.slice(0)` copy; and every proxied `run()`
-  **transfers the data buffer of each input tensor** (the `ort.Tensor`
-  constructor wraps data by reference) — so `infer()` builds fresh tensors
-  from `.slice()` copies for every single run() call, `style()` caches raw
-  style data + dims (never tensor objects), and `ids()` returns raw ids/mask +
-  dims. Any tensor reused across two runs (or any model buffer reused across
-  two creates) dies as a detached buffer — Firefox fails with "attempting to
-  access detached ArrayBuffer".
-- **Piper** (`@diffusionstudio/vits-web@1.0.3` — latest npm release; ONNX WASM,
-  per-voice 27–114 MB, 16–22 kHz, cached in OPFS). The ONLY genuinely
-  peninsular tier (`es_ES` voices — davefx/sharvard medium, carlfm x_low;
-  the two MLS low voices of the Piper catalog are deliberately omitted:
-  auditioned and rejected as terrible). Plus the community-trained
-  `es_ES-carlfm-high` (friyin on HF, public-domain dataset): registered into
-  vits-web's live `PATH_MAP` export at engine load (`../..`-climb to the HF
-  host root — the browser URL parser normalizes it, OPFS keys on the file
-  name). Kept as the lightweight fallback.
+  ~0.7 MB, voice `es` = Castilian) and into the model via
+  `generate_from_ids(tokenizer(ps), {voice})`. Voices: `ef_dora`, `em_alex`,
+  `em_santa` (cached by kokoro-js for offline use). Accent: natural prosody
+  with a slight Latin-American tint.
 
-To add a voice: one entry in `VOICES` (`engine` + engine-native `voice` id +
-honest `group`/`label` covering accent, quality and size); Piper ids are
-historic — never rename them (stored settings). Then rebuild + run the test
-scripts. Verify a new engine end-to-end in headless Chrome against the
-real `src/tts.js` (drive `NeuralTTS.speak` with a stubbed `Audio`) before
-claiming it works — the Kokoro `phonemizer`-only-speaks-English and the
-Supertonic `bufs`-vs-`byName` bugs both escaped unit tests.
-
-## Supertonic word cache (Opus in OPFS, src/tts.js)
-
-Supertonic inference is slow (8-step flow loop, minutes to compile on WASM),
-so its words are cached on first use; **repeats play instantly with no model
-load and no inference**. Kokoro/Piper synthesize directly (no cache).
-
-- **First use**: synthesize → play the WAV immediately (no added latency) →
-  encode Opus in the background (`MediaRecorder`, 48 kbps, `webm;codecs=opus`
-  preferred, `ogg;codecs=opus` fallback) → store in OPFS (`tts-cache` dir, a
-  separate dir from the `supertonic` model assets) + in-memory LRU (300 blobs).
-  If the learner advances before the generation finishes (play token stale),
-  the sample is **not** played when it lands — but the word is still cached.
-- **Repeat**: memory → OPFS (`.webm`/`.ogg` preferred, `.wav` fallback) →
-  `play(blob)` straight away. The cache check runs **before** `ensure()`, so a
-  repeat skips the ~380 MB model path entirely, even after a reload.
-- **Pre-heat**: `NeuralTTS.warmCache(words, {voice, rate}, onProgress)` batch-
-  synthesizes every Spanish word with the selected Supertonic voice (words
-  already on disk are skipped) so the whole deck plays instantly offline. It
-  never plays audio and resolves to `{done, skipped, failed, total, percent}`
-  with a `.cancel()`. Parallelism is hard **1** (strictly serial): the warm
-  runs ONE worker with its own compiled session set — onnxruntime-web runs
-  with `env.wasm.proxy` on, and that proxy is a **single worker shared by
-  every session**, so extra "workers" never synthesized in parallel, they
-  only doubled the model memory inside the proxy (~2 × 380 MB, OOM recipe).
-  Because the proxy **transfers** the model buffer on every create (see the
-  ort transfer rules above), a shared `assets()` buffer must never back a
-  second `InferenceSession.create`: a second warm worker / the interactive
-  engine after a warm used to get detached 0-byte buffers → every word failed
-  and the run froze at "N-1 remaining". The warm
-  worker (one, cached across runs in `_warmWorker`, dropped if the run aborts
-  on engine failure) gets its own compiled sessions so a mid-warm 🔊 can't
-  run concurrent inference on the interactive sessions. Every stage is
-  watchdogged (`warmGuard`: lookup 60 s · compile 15 min · word 3 min) and
-  `WARM_MAX_CONSEC_FAILS` (5) consecutive failures abort the batch with a
-  clear error instead of mass-failing the list; `done` counts words that are
-  actually written to disk (the store is awaited). `env.wasm.proxy` also keeps
-  the heavy compile + inference off the main thread (otherwise Firefox reports
-  "this page is slowing your browser" during the minutes-long compile). WASM
-  threads are capped at `ORT_THREADS` (4); Opus encodes run one-at-a-time
-  behind an `ENCODE_MAX` (1) semaphore (MediaRecorder is realtime,
-  main-thread), and the loop yields between words. The Settings modal wires a
-  "Pre-heat word audio cache" button
-  + progress bar that shows only when the HD voice is Supertonic (the Opus
-  cache doesn't exist for Kokoro/Piper), plus a live "Cached audio: X MB · N
-  words" stat, a "Clear cache" button (`clearWordCache`), and a `modelCached()`
-  status that confirms whether the ~380 MB model is already cached (so it isn't
-  re-fetched — `supersonic.asset` awaits the OPFS write).
-- **Key** (`wordKey`, exposed as `NeuralTTS._wordKey` for tests):
-  `st2-<voice>-<cyrb53(voice + prep(text) + rate + bitrate)>` — prepped text
-  (the same `<es>…</es>` string inference sees) + voice + rate clamped to
-  0.7–2.0 (`toFixed(2)`) + the encode bitrate (`WORD_KBPS`). A voice, speed or
-  bitrate change naturally misses the cache.
-- **Sizes**: ~4–8 KB/word Opus vs ~88 KB/s WAV (44.1 kHz mono 16-bit); the
-  whole deck is ~10–20 MB per voice. No eviction yet (no quota pressure at
-  that size); `clearWordCache()` drops memory + all cached audio files and
-  resolves the deleted count (wired to the Settings "Clear cache" button).
-  Pre-bitrate-bump blobs (`st-` prefix, ≤32 kbps) are swept from OPFS once on
-  load (`sweepLegacyWords`) — they can never be replayed.
-- **Fallbacks**: no Opus encoder (Safari, jsdom) → the WAV is stored instead
-  (still instant, just larger); no OPFS (`file://`) → memory-only; **every
-  failure resolves null and the caller synthesizes as if uncached** — caching
-  never rejects a `speak()`.
-- Opus decode in Safari was partial until macOS 15.4 / iOS 18.4 — Chrome and
-  Firefox encode AND decode; Safari re-synthesizes. Accepted trade-off.
+To add a voice: one entry in `VOICES` (`voice` + `label`). Then rebuild and
+run the test scripts.
 
 ## Voice activity orb (src/app.js, src/style.css, src/template.html)
 
@@ -337,13 +193,13 @@ unaffected) and falls back to the header when no card is visible.
   only when audio actually existed (internal calls pass quiet). e2e asserts
   the orb exists and starts hidden.
 
-## Design system & icons ("Nueva Ola", src/style.css)
+## Design system & icons (src/style.css)
 
-The UI is token-driven: porcelain/noche surfaces, the Spanish three
-(`--carmesi` / `--azafran` / `--cobalto`), elevation (`--e1..--e3`), shape,
-motion and semantic-state tokens all live in `:root` / `html[data-theme=dark]`.
-Change the palette there, not in individual rules. The background azulejo
-lattice is the `--tile` token + 4-gradient `body` background.
+The UI is token-driven: clean cool-slate light mode (`#f6f7f9` / `#ffffff`) and
+neutral zinc-graphite dark mode (`#0f1115` / `#171a21`), with a single cobalt
+accent (`--accent`), hairline borders (`--line`), neutral elevation
+(`--e1..--e3`), tight radii, and no background patterns or decorative gradients.
+Change the palette in `:root` / `html[data-theme=dark]`, not in individual rules.
 
 Icons are one inline SVG sprite of `<symbol>`s in `src/template.html`
 (stroke-only, inherits `currentColor` via the `.ic` class). In JS, build them

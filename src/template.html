@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" id="themeColor" content="#13100a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23b3121a'/%3E%3Cstop offset='1' stop-color='%23e0921f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='44' font-weight='bold' fill='white' text-anchor='middle'%3E%C3%91%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" id="themeColor" content="#0f1115">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='46' font-family='system-ui,-apple-system,sans-serif' font-size='42' font-weight='700' fill='white' text-anchor='middle'%3E%C3%91%3C/text%3E%3C/svg%3E">
 <title>VocabES — European Spanish flashcards (B1–C2)</title>
 <style>
 /*__CSS__*/
@@ -57,9 +57,6 @@
   </defs>
 </svg>
 
-<div class="glow" aria-hidden="true"></div>
-<div class="glow glow2" aria-hidden="true"></div>
-
 <header class="top">
   <div class="brand">
     <span class="brand-mark" aria-hidden="true">Ñ</span>
@@ -79,11 +76,9 @@
   <!-- ================= START ================= -->
   <section id="scr-start" class="screen">
     <div class="card hero">
-      <span class="hero-mark" aria-hidden="true">Ñ</span>
       <div class="hero-kicker">European Spanish · B1–C2</div>
       <h1>Spanish Flashcards</h1>
-      <div class="flag-stripe" aria-hidden="true"><i></i><i></i><i></i></div>
-      <p class="sub">European Spanish · B1–C2 · spaced repetition · cluster challenges</p>
+      <p class="sub">Spaced repetition and focused cluster drills</p>
       <p id="firstRun" class="first-run" hidden>Pick your levels below, then hit <b>Start session</b>.</p>
 
       <div class="lbl">Levels</div>
@@ -270,7 +265,7 @@
 
       <div class="set-section">
         <div class="set-h">Pronunciation</div>
-        <label class="field check"><input type="checkbox" id="setTts"> Speak Spanish out loud (text-to-speech)</label>
+        <label class="field check"><input type="checkbox" id="setTts"> Speak Spanish out loud</label>
         <div class="field voice-box" id="voiceBox">
           <div class="voice-row">
             <label class="grow">Voice
@@ -278,39 +273,15 @@
             </label>
             <button id="voicePrev" class="icon-btn" title="Preview voice" aria-label="Preview voice"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg></button>
           </div>
-          <label class="field check"><input type="checkbox" id="setAutoSpeak"> Say each word aloud automatically when it's revealed
-            <span class="muted small">— off: only on demand (speaker icon or press <kbd>S</kbd>)</span>
-          </label>
-          <label class="field check hd"><input type="checkbox" id="setHd"> HD neural voice
-            <span class="muted small">— much better pronunciation; downloads once (~20–380 MB depending on voice), then works offline</span>
-          </label>
-          <div class="field" id="hdVoiceRow" hidden>
-            <span>HD model</span>
-            <select id="setHdEngine"></select>
-            <span>Voice</span>
-            <select id="setHdVoice"></select>
-            <span class="muted small">Pick a model first, then a voice. The accent comes from the voice itself, not the pronunciation engine: Kokoro sounds the most natural but carries a Latin-American tint; Piper's Davefx/Sharvard have the authentic Spain accent at lower fidelity; Supertonic is studio-grade but neutral and a big download. All read the same Castilian phonetics (zapato with θ). Everything stays cached for offline use.</span>
-            <span id="hdStatus" class="muted small"></span>
-            <div class="field" id="warmBox" hidden>
-              <div class="warm-row">
-                <button id="warmBtn" class="secondary warm-btn">🔥 Pre-heat word audio cache</button>
-                <button id="warmCancel" class="ghost warm-cancel" hidden>Stop</button>
-              </div>
-              <span class="muted small">Pre-synthesize every Spanish word with the selected Supertonic voice and store the audio so words play instantly, offline, with no model load. One-time background job.</span>
-              <div class="warm-progress" id="warmProgress" hidden>
-                <div class="warm-bar"><div id="warmFill"></div></div>
-                <span id="warmCount" class="muted small"></span>
-              </div>
-              <span id="warmMsg" class="muted small"></span>
-              <div class="warm-cache-row">
-                <span id="cacheStats" class="muted small">Cached audio: —</span>
-                <span class="warm-actions">
-                  <button id="clearCacheBtn" class="ghost warm-cancel" title="Delete every cached word audio (all voices)">🗑️ Clear cache</button>
-                </span>
-              </div>
-              <span id="modelStatus" class="muted small"></span>
-            </div>
+          <span id="hdHint" class="muted small" hidden>Kokoro HD uses WebGPU when available (~326 MB once) or falls back to CPU/WASM (~90 MB once). Castilian phonetics with a slight Latin-American accent.</span>
+          <span id="hdStatus" class="muted small" hidden></span>
+          <div id="hdBenchRow" class="bench-row" hidden>
+            <button id="hdBenchBtn" class="secondary bench-btn" type="button">Benchmark speed</button>
+            <span id="hdBenchRes" class="muted small bench-res"></span>
           </div>
+          <label class="field check"><input type="checkbox" id="setAutoSpeak"> Auto-speak on reveal
+            <span class="muted small">— off: speaker icon or <kbd>S</kbd></span>
+          </label>
           <label class="field">Speaking speed
             <div class="range-row"><input type="range" id="setRate" min="70" max="120" step="1"><span id="setRateVal" class="muted"></span></div>
           </label>

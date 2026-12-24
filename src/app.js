@@ -38,11 +38,10 @@
       levels: ['b1', 'b2'], dir: 'es-en', newPerDay: 20, sound: true, theme: null,
       ans: 'type', pretest: true, tts: true,
       /* speech: system-voice override ('' = auto-pick best), speed multiplier,
-         and the optional HD neural engine (src/tts.js — Kokoro, Supertonic or Piper).
-         hdEngine picks the model, hdVoice the voice within it (two-step picker).
+         and optional Kokoro HD neural voice (src/tts.js).
          autoSpeak: pronounce each word as it is revealed (off = only on demand
          via 🔊 buttons or the S key). */
-      voiceURI: '', rate: 0.92, hd: false, hdEngine: 'kokoro', hdVoice: 'kokoro-ef_dora',
+      voiceURI: '', rate: 0.92, hd: false, hdVoice: 'kokoro-ef_dora',
       autoSpeak: true
     };
   }
@@ -50,9 +49,10 @@
     try {
       var s = JSON.parse(localStorage.getItem(LS_KEY + '.set') || '{}');
       var merged = Object.assign(defaultSettings(), s);
-      /* hdEngine is new: stored settings from before only carry hdVoice, and
-         the default would mask that — derive the model from the voice then */
-      if (hdEngineOrder().indexOf(s.hdEngine) === -1) merged.hdEngine = engineOfVoice(merged.hdVoice);
+      delete merged.hdEngine;
+      if (window.NeuralTTS && !NeuralTTS.voices[merged.hdVoice]) {
+        merged.hdVoice = 'kokoro-ef_dora';
+      }
       return merged;
     } catch (e) { return defaultSettings(); }
   }
@@ -270,16 +270,12 @@
    /* ---- speech (text-to-speech) + production prompts ---- */
    /* The production effect: saying words aloud (or at least hearing them right
       after a recall attempt) strengthens memory for the spoken form.
-      Two engines, selected in settings:
-        1. HD neural voice (src/tts.js — Kokoro-82M, Supertonic 3, or Piper as
-           the lighter fallback) — opt-in, downloaded once. When HD is chosen
-           it is HD or silence: synthesis may be slow, still loading, or
-           superseded by fast card progression — we never degrade to the
-           low-quality system voice, we just stay quiet.
-       2. System voices via Web Speech API — used only when HD is off; ranked
-          best-first, because getVoices() order is arbitrary and the first
-          es* voice is often the worst one installed (compact eSpeak-style
-          voices etc.). */
+      Two options in one voice picker:
+        1. Kokoro HD neural voice (src/tts.js) — ~90 MB q8 model, cached
+           offline after first download. When selected it is HD or silence:
+           never degrades to a lower-quality browser voice.
+        2. Browser built-in voices via Web Speech API — instant, zero download;
+           ranked best-first because getVoices() order is arbitrary. */
   var esVoices = [];
   var esVoice = null;
   function scoreVoice(v) {
@@ -320,9 +316,7 @@
   }
   refreshVoices();
 
-  /* App-initiated HD speak jobs in flight (synthesizing or playing) — keeps
-     the orb honest even while the rolling prefetch window suppresses the
-     engine's own 'loading' status lines. */
+  /* App-initiated HD speak jobs in flight (synthesizing or playing). */
   var hdWanted = 0;
   function hdPlay(text) {
     hdWanted++;
@@ -334,32 +328,10 @@
     if (!settings.tts) return;
     text = String(text);
     if (!settings.hd) { speakSystem(text); return; }
-    /* HD selected: HD or silence — no system-voice fallback, even when
-       synthesis fails or is superseded by fast card progression. */
+    /* HD selected: HD or silence — no system-voice fallback. */
     if (window.NeuralTTS) {
-      /* While the full pre-heat batch owns the engine, only play words that
-         are already cached — a first-time synthesis would contend for the
-         single ort proxy worker (or even compile a second session set
-         mid-warm). An uncached word stays silent now but jumps to the front
-         of the warm queue, so its next reveal plays from cache.
-         The rolling n+1 prefetch (aheadJob) never gates: the word on screen
-         must always sound — uncached it synthesizes interactively (the
-         compile lock in tts.js serializes that against the warm worker's
-         compile, and the warm yields between words to quiz narration). */
-      if (warmJob) {
-        NeuralTTS.hasCachedWord(text, { voice: settings.hdVoice, rate: settings.rate }).then(function (cached) {
-          /* the warm can END while this check is in flight — then there is no
-             batch to defer to anymore and the word must sound normally */
-          if (cached || !warmJob) {
-            hdPlay(text).catch(function () {});
-          } else if (warmJob && warmJob.prioritize) {
-            warmJob.prioritize([text]);   /* the word on screen is wanted now — cache it next */
-          }
-        });
-        return;
-      }
       hdPlay(text)
-        .catch(function () { /* stay silent; ⚠ status line in settings explains */ });
+        .catch(function () { /* stay silent; status line in settings explains */ });
     }
   }
   function speakSystem(text) {
@@ -386,12 +358,11 @@
     try { if (window.NeuralTTS) NeuralTTS.stop(); } catch (e) {}   /* emits audio 'stop' → orb hides */
     voiceSync();
   }
-  /* ---- voice activity orb: flowing spinner while the HD voice generates, orb
-     pulsing with the voice while it plays. One element morphs between states
-     and docks bottom-center of the active card (header is the fallback home).
+  /* ---- voice activity orb: only visible while speech is actively playing,
+     docked bottom-center of the active card (header is the fallback home).
      HD amplitude comes from a WebAudio analyser tapped off the live <audio>
      element (NeuralTTS.onAudio); system voices have no tap → CSS pulse. */
-  var voiceOrb = null, voiceLoading = false, hdPlaying = false, sysSpeaking = false;
+  var voiceOrb = null, hdPlaying = false, sysSpeaking = false;
   var voiceAC = null, voiceAn = null, voiceSrc = null, voiceBuf = null, voiceRaf = 0;
   function orbEl() { if (!voiceOrb) voiceOrb = $('#voiceOrb'); return voiceOrb; }
   function voiceAnalyserStop() {
@@ -402,7 +373,7 @@
   function orbHide() {
     voiceAnalyserStop();
     var o = orbEl();
-    if (o) { o.hidden = true; o.classList.remove('spin', 'orb', 'pulse'); o.style.transform = ''; }
+    if (o) { o.hidden = true; o.classList.remove('orb', 'pulse'); o.style.transform = ''; }
   }
   /* visible card for the orb: challenge card, else the open quiz panel
      (pretest / typed / flashcard), else null = stay in the header */
@@ -424,29 +395,17 @@
     var home = document.querySelector('.top-right');
     if (home && o.parentNode !== home) home.insertBefore(o, home.firstChild);
   }
-  function voiceShowSpin() {
-    var o = orbEl(); if (!o) return;
-    voiceAnalyserStop();
-    voicePlace();
-    o.hidden = false;
-    o.classList.remove('orb', 'pulse');
-    o.style.transform = '';
-    o.classList.add('spin');
-  }
   function voiceShowOrb(live) {
     var o = orbEl(); if (!o) return;
     voicePlace();
     o.hidden = false;
-    o.classList.remove('spin');
     o.classList.add('orb');
     o.classList.toggle('pulse', !live);
     if (!live) o.style.transform = '';
   }
-  /* derive the display from the three flags — callers only set flags */
   function voiceSync() {
-    if (hdPlaying || sysSpeaking) return;   /* orb already up, owned by the player */
-    if (voiceLoading) voiceShowSpin();
-    else orbHide();
+    if (hdPlaying || sysSpeaking) return;
+    orbHide();
   }
   function voiceTick() {
     if (!voiceAn) return;
@@ -482,19 +441,6 @@
       return true;
     } catch (e) { voiceAnalyserStop(); return false; }
   }
-  function onHdStatus(s) {
-    /* While the pre-heat batch runs, its status lines (model compiles, asset
-       downloads) are batch progress, not quiz narration — the orb stays still.
-       Quiz audio during a warm is cached plays only, which the orb follows via
-       onHdAudio. Resynced from the live status when the warm ends. */
-    /* Batch 'loading' lines (full pre-heat or the prefetch window's
-       background compile) are not quiz narration — the orb stays still. A
-       real app-initiated synthesis (hdWanted) always shows the spinner,
-       even mid-window. Cached plays keep the orb via onHdAudio. */
-    voiceLoading = hdWanted > 0 ||
-      (!warmJob && !aheadJob && !!(s && s.status === 'loading'));
-    voiceSync();
-  }
   function onHdAudio(ev) {
     if (!ev) return;
     if (ev.type === 'play') {
@@ -512,9 +458,7 @@
       if (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) return true;
     } catch (e) {}
     try {
-      /* the pre-heat batch's 'loading' is batch progress, not quiz narration;
-         the prefetch window's word syntheses never touch the status at all */
-      if (settings.hd && window.NeuralTTS && !warmJob && NeuralTTS.status().status === 'loading') return true;
+      if (settings.hd && window.NeuralTTS && NeuralTTS.status().status === 'loading') return true;
     } catch (e) {}
     return false;
   }
@@ -524,6 +468,9 @@
   function curEsWord() {
     var e = curEntry();
     if (!$('#scr-quiz').hidden && sess && e) {
+      if (!$('#pretestPanel').hidden) {
+        return (sess.preWaiting || sess.curDir === 'es-en') ? e.es : null;
+      }
       if (!$('#typePanel').hidden) {
         if (sess.typed === 'idle' && sess.curDir === 'en-es') return null;
         return e.es;
@@ -597,7 +544,7 @@
     var icon = document.getElementById('themeIcon');
     if (icon) icon.setAttribute('href', resolved === 'dark' ? '#i-sun' : '#i-moon');
     var tc = document.getElementById('themeColor');
-    if (tc) tc.setAttribute('content', resolved === 'dark' ? '#13100a' : '#f3ecdf');
+    if (tc) tc.setAttribute('content', resolved === 'dark' ? '#0f1115' : '#f6f7f9');
     var tb = $('#themeBtn');
     if (tb) tb.setAttribute('aria-label', resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
   }
@@ -708,18 +655,9 @@
       revoked: new Set(), skippedDue: s.skippedDue,
       missed: [], pre: null, preLocked: false, preWaiting: false, preCorrect: false, typed: 'idle', curDir: settings.dir
     };
-    prioritizeWarm(sess.ids.map(function (id) { return entryById(id).es; }));
     if (s.total === 0) { renderDone(s.skippedDue ? 'All caught up — the rest awaits tomorrow ⏳' : 'Nothing due right now 🎉', 0); return; }
     show('scr-quiz');
     renderCard();
-  }
-
-  /* A quiz that starts while the pre-heat batch runs jumps its own words to
-     the front of the warm queue — the quiz plays cached audio only, so the
-     sooner the warm reaches these words, the sooner their audio is back. */
-  function prioritizeWarm(esWords) {
-    if (!warmJob || !warmJob.prioritize) return;
-    try { warmJob.prioritize(esWords.filter(Boolean)); } catch (e) { /* best-effort */ }
   }
 
   /* a card the learner has never seen at all (no state, or untouched) */
@@ -759,7 +697,6 @@
     $('#qbarFill').style.width = (sess.i / sess.total * 100) + '%';
 
     sess.curDir = dirOf();
-    prefetchAhead();   /* keep the next words' audio ready while this card is up */
     var useType = settings.ans === 'type' || (settings.ans === 'mix' && Math.random() < 0.5);
     if (useType) { renderTypeCard(e); return; }
     if (settings.pretest && neverSeen(e)) { renderPretest(e); return; }
@@ -981,6 +918,7 @@
     sess.typed = ok ? 'ok' : 'miss';
     var inp = $('#typeInput');
     inp.disabled = true;
+    inp.blur();
     inp.classList.remove('ok', 'bad');
     inp.classList.add(ok ? 'ok' : 'bad');     /* instant: the typed word turns green/red */
     revealType(e, dir, ok ? 'ok' : 'miss');
@@ -1017,6 +955,7 @@
     var e = entryById(sess.ids[sess.i]);
     sess.typed = 'peek';
     $('#typeInput').disabled = true;
+    $('#typeInput').blur();
     $('#typeVeto').hidden = true;
     revealType(e, sess.curDir, 'peek');
     awaitType();
@@ -1092,7 +1031,7 @@
     $('#doneTitle').textContent = title;
     $('#doneStats').textContent = '';
     $('#doneStats').appendChild(statBox('i-cards', 'Reviewed', reviewed));
-    $('#doneStats').appendChild(statBox('i-check', 'Correct', sess && sess.total ? Math.round(sess.correct / sess.total * 100) + '%' : '—'));
+    $('#doneStats').appendChild(statBox('i-check', 'Correct', reviewed > 0 ? Math.round(sess.correct / reviewed * 100) + '%' : '—'));
     $('#doneStats').appendChild(statBox('i-star', 'XP gained', sess ? sess.xp : 0));
     $('#doneStats').appendChild(statBox('i-flame', 'Best streak', sess ? sess.best : state.best));
 
@@ -1147,7 +1086,6 @@
       missed: [], allMissed: [], chInput: false, waiting: false
     };
     if (!qs.length) { toast('Not enough words in this cluster yet'); return; }
-    prioritizeWarm(qs.map(function (q) { return q.es; }));
     var def = C.CLUSTERS[key];
     $('#chCluster').textContent = def.label;
     $('#chCluster').prepend(svgIcon(def.icon));
@@ -1207,7 +1145,6 @@
     }
     $('#chCount').textContent = (challenge.i + 1) + ' / ' + challenge.qs.length;
     $('#chBarFill').style.width = (challenge.i / challenge.qs.length * 100) + '%';
-    prefetchAhead();   /* keep the next questions' audio ready while this one is up */
     var card = $('#chal-q-card');
     if (card) { card.classList.remove('reload'); void card.offsetWidth; card.classList.add('reload'); }
     challenge.locked = false;
@@ -1282,6 +1219,7 @@
     var ok = typedMatch(target, guess);
     var inp = $('#chTypeInput');
     inp.disabled = true;
+    inp.blur();
     inp.classList.remove('ok', 'bad');
     inp.classList.add(ok ? 'ok' : 'bad');     /* instant: the typed word turns green/red */
     if (ok) {
@@ -1339,6 +1277,7 @@
     pushMissed(q);
     revealChal(q, 'peek');
     $('#chTypeInput').disabled = true;
+    $('#chTypeInput').blur();
     $('#chTypeVeto').hidden = true;
     challenge.waiting = true;
     $('#chTypeNext').hidden = false;
@@ -1417,97 +1356,81 @@
     if (v.localService === false) bits.push('network');
     return bits.join(' · ');
   }
-  /* HD neural pickers — two-step: model first, then a voice of that model.
-     settings.hdEngine is new; older stored settings only carry hdVoice, so
-     the model is derived from the voice when hdEngine is missing/invalid. */
-  function engineOfVoice(voiceId) {
-    if (window.NeuralTTS && NeuralTTS.voices[voiceId]) return NeuralTTS.voices[voiceId].engine;
-    if (/^st-/.test(voiceId || '')) return 'supertonic';
-    if (/^es_/.test(voiceId || '')) return 'piper';
-    return 'kokoro';
-  }
-  function hdEngineOrder() {
-    if (window.NeuralTTS && NeuralTTS.engineOrder && NeuralTTS.engineOrder.length) {
-      return NeuralTTS.engineOrder.slice();
-    }
-    var order = [];
-    Object.keys(window.NeuralTTS ? NeuralTTS.voices : {}).forEach(function (id) {
-      var e = NeuralTTS.voices[id].engine;
-      if (order.indexOf(e) === -1) order.push(e);
-    });
-    return order;
-  }
-  function fillHdVoices(engine) {
-    var hdSel = $('#setHdVoice');
-    hdSel.innerHTML = '';
-    Object.keys(NeuralTTS.voices).forEach(function (id) {
-      var v = NeuralTTS.voices[id];
-      if (v.engine !== engine) return;
-      var o = el('option', '', v.label);
-      o.value = id;
-      hdSel.appendChild(o);
-    });
-    var firstOpt = hdSel.querySelector('option');
-    if (!NeuralTTS.voices[settings.hdVoice] || NeuralTTS.voices[settings.hdVoice].engine !== engine) {
-      settings.hdVoice = firstOpt ? firstOpt.value : settings.hdVoice;
-    }
-    hdSel.value = settings.hdVoice;
-  }
+  /* Unified voice dropdown: Kokoro HD neural voices + browser built-in voices. */
   function fillVoiceUI() {
     if (!$('#modal') || !$('#setVoice')) return;
-    /* the whole engine block only makes sense when speaking is enabled */
     $('#voiceBox').hidden = !settings.tts;
     $('#setAutoSpeak').checked = !!settings.autoSpeak;
-    /* system-voice dropdown: Auto first, then ranked es voices */
     var sel = $('#setVoice');
     sel.innerHTML = '';
+    if (window.NeuralTTS && NeuralTTS.voices) {
+      var hdGroup = document.createElement('optgroup');
+      hdGroup.label = 'HD neural — Kokoro (WebGPU / WASM, offline)';
+      Object.keys(NeuralTTS.voices).forEach(function (id) {
+        var o = el('option', '', NeuralTTS.voices[id].label);
+        o.value = 'hd:' + id;
+        hdGroup.appendChild(o);
+      });
+      sel.appendChild(hdGroup);
+    }
+    var sysGroup = document.createElement('optgroup');
+    sysGroup.label = 'Browser built-in (instant, no download)';
     var auto = el('option', '', 'Auto — best available');
-    auto.value = '';
-    sel.appendChild(auto);
+    auto.value = 'sys:';
+    sysGroup.appendChild(auto);
     for (var i = 0; i < esVoices.length; i++) {
       var o = el('option', '', voiceLabel(esVoices[i]));
-      o.value = esVoices[i].voiceURI;
-      sel.appendChild(o);
+      o.value = 'sys:' + esVoices[i].voiceURI;
+      sysGroup.appendChild(o);
     }
-    sel.disabled = esVoices.length === 0;
+    sel.appendChild(sysGroup);
     if (!esVoices.some(function (v) { return v.voiceURI === settings.voiceURI; })) settings.voiceURI = '';
-    sel.value = settings.voiceURI || '';
-    /* HD neural pickers — model first, then the voices of that model. */
-    if (window.NeuralTTS) {
-      var order = hdEngineOrder();
-      var engSel = $('#setHdEngine');
-      engSel.innerHTML = '';
-      order.forEach(function (e) {
-        var meta = (NeuralTTS.engines && NeuralTTS.engines[e]) || { label: e, desc: '' };
-        var o = el('option', '', meta.desc ? meta.label + ' — ' + meta.desc : meta.label);
-        o.value = e;
-        engSel.appendChild(o);
-      });
-      var curEngine = engineOfVoice(settings.hdVoice);
-      if (order.indexOf(settings.hdEngine) !== -1) curEngine = settings.hdEngine;
-      else if (order.indexOf(curEngine) === -1) curEngine = order[0];
-      settings.hdEngine = curEngine;
-      engSel.value = curEngine;
-      fillHdVoices(curEngine);
-      $('#setHd').checked = !!settings.hd;
-      $('#hdVoiceRow').hidden = !settings.hd;
+    if (settings.hd && window.NeuralTTS && NeuralTTS.voices[settings.hdVoice]) {
+      sel.value = 'hd:' + settings.hdVoice;
+    } else {
+      settings.hd = false;
+      sel.value = 'sys:' + (settings.voiceURI || '');
     }
     /* speed slider (stored as multiplier, shown as %) */
     var ratePct = Math.round((Number(settings.rate) || 0.92) * 100);
     $('#setRate').value = ratePct;
     $('#setRateVal').textContent = ratePct + '%';
     updateHdStatus();
-    renderWarm();
   }
   function updateHdStatus() {
+    var hint = $('#hdHint');
     var node = $('#hdStatus');
+    var benchRow = $('#hdBenchRow');
+    if (hint) hint.hidden = !settings.hd;
+    if (benchRow) benchRow.hidden = !settings.hd;
     if (!node) return;
+    if (!settings.hd) { node.hidden = true; node.textContent = ''; return; }
     var s = window.NeuralTTS ? NeuralTTS.status() : { status: 'idle', detail: '' };
-    if (!settings.hd) { node.textContent = ''; return; }
-    if (s.status === 'loading') node.textContent = '⏳ ' + s.detail;
-    else if (s.status === 'ready') node.textContent = '✓ HD voice ready';
-    else if (s.status === 'error') node.textContent = '⚠ ' + s.detail + ' — staying silent (system-voice fallback is off)';
-    else node.textContent = '';
+    if (s.status === 'loading') { node.hidden = false; node.textContent = '⏳ ' + s.detail; }
+    else if (s.status === 'ready') {
+      var be = window.NeuralTTS && NeuralTTS.backend ? NeuralTTS.backend() : '';
+      node.hidden = false;
+      node.textContent = '✓ Ready' + (be === 'webgpu' ? ' · WebGPU' : be === 'wasm' ? ' · WASM' : '') + ' (cached offline)';
+    }
+    else if (s.status === 'error') { node.hidden = false; node.textContent = '⚠ ' + s.detail + ' — staying silent'; }
+    else { node.hidden = true; node.textContent = ''; }
+  }
+  function runBenchmark() {
+    if (!settings.hd || !window.NeuralTTS || !NeuralTTS.benchmark) return;
+    var btn = $('#hdBenchBtn'), res = $('#hdBenchRes');
+    if (!btn || !res || btn.disabled) return;
+    btn.disabled = true;
+    res.textContent = 'Measuring…';
+    NeuralTTS.benchmark(settings.hdVoice).then(function (r) {
+      btn.disabled = false;
+      if (!r || !r.audioSec) { res.textContent = 'No audio returned'; return; }
+      var label = r.backend === 'webgpu' ? 'WebGPU' : r.backend === 'wasm' ? 'WASM' : 'HD';
+      res.textContent = label + ' · ' + r.xRealtime.toFixed(2) + '× realtime (' +
+        r.genMs + ' ms for ' + r.audioSec.toFixed(2) + ' s audio)';
+    }).catch(function (err) {
+      btn.disabled = false;
+      res.textContent = '⚠ ' + ((err && err.message) || err);
+    });
   }
   /* 🔊 next to the voice pickers: speaks a random sample sentence with the
      *selected* controls (settings are already persisted by their change
@@ -1548,235 +1471,13 @@
     return VOICE_SAMPLES[i];
   }
   function previewVoice() {
-    if (!window.NeuralTTS) return;
     var sample = voiceSample();
-    if ($('#setHd').checked && !$('#hdVoiceRow').hidden) {
-      NeuralTTS.speak(sample, { voice: $('#setHdVoice').value, rate: settings.rate })
-        .catch(function () { /* stay silent; the ⚠ status line shows the reason */ });
+    if (settings.hd && window.NeuralTTS) {
+      NeuralTTS.speak(sample, { voice: settings.hdVoice, rate: settings.rate })
+        .catch(function () { /* stay silent; the status line shows the reason */ });
       return;
     }
-    var saved = settings.voiceURI;
-    settings.voiceURI = $('#setVoice').value || '';
     speakSystem(sample);
-    settings.voiceURI = saved;
-  }
-
-  /* ---- pre-heat the Supertonic Opus word cache ---- */
-  /* A one-time background job that synthesizes every Spanish word with the
-     selected Supertonic voice and stores it, so later repeats play instantly
-     offline with no model load. Shows progress (bar + count) in settings. */
-  var warmJob = null;         /* in-flight warmCache promise (also carries .cancel) */
-  var warmProg = null;        /* latest { done, skipped, failed, total, percent } */
-  var warmCancelled = false;
-
-  /* every distinct Spanish word in the deck (built-ins + imports), deduped */
-  function warmWordList() {
-    var seen = {}, out = [];
-    var all = entries();
-    for (var i = 0; i < all.length; i++) {
-      var w = all[i].es;
-      if (!seen[w]) { seen[w] = true; out.push(w); }
-    }
-    return out;
-  }
-  /* the Opus word cache only exists for the Supertonic engine */
-  function warmEngineOk() {
-    return !!(window.NeuralTTS && NeuralTTS.voices[settings.hdVoice] &&
-      NeuralTTS.voices[settings.hdVoice].engine === 'supertonic');
-  }
-  function fmtBytes(n) {
-    if (!n) return '0 B';
-    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
-    return (n / 1048576).toFixed(1) + ' MB';
-  }
-  function refreshCacheStats() {
-    if (!window.NeuralTTS || !window.NeuralTTS.cacheStats) return;
-    NeuralTTS.cacheStats().then(function (s) {
-      var node = $('#cacheStats');
-      if (node) node.textContent = 'Cached audio: ' + fmtBytes(s.bytes) + ' · ' + s.count + ' words';
-      var btn = $('#clearCacheBtn');
-      if (btn) btn.disabled = !s.count || !!warmJob || !!aheadJob;
-      /* show the resume progress only when the box is on screen (a Supertonic
-         voice is selected) — otherwise keep the bar out of the way */
-      var box = $('#warmBox');
-      if (box && box.hidden) return;
-      if (!warmJob && s.count > 0) {
-        var total = warmWordList().length;
-        if (total) {
-          var cached = Math.min(s.count, total);
-          $('#warmProgress').hidden = false;
-          $('#warmFill').style.width = Math.round(cached / total * 100) + '%';
-          $('#warmCount').textContent = cached + ' / ' + total + ' cached';
-        }
-      }
-    }).catch(function () {});
-    if (window.NeuralTTS.modelCached) {
-      NeuralTTS.modelCached().then(function (cached) {
-        var n = $('#modelStatus');
-        if (!n) return;
-        var s = window.NeuralTTS.status();
-        if (s && s.status === 'loading') {
-          n.textContent = '⤓ ' + (s.detail || 'loading Supertonic model…');
-        } else {
-          n.textContent = cached ? '✓ Supertonic model already downloaded' : '⤓ Model downloads on the first run, then stays cached';
-        }
-      }).catch(function () {});
-    }
-  }
-  function renderWarm() {
-    var box = $('#warmBox'), btn = $('#warmBtn');
-    if (!box || !btn) return;
-    var ok = !!settings.hd && warmEngineOk();
-    box.hidden = !ok;
-    refreshCacheStats();
-    if (!ok) return;
-    var running = !!warmJob;
-    btn.disabled = running;
-    $('#warmCancel').hidden = !running;
-    var prog = $('#warmProgress');
-    if (warmProg && warmProg.total) {
-      prog.hidden = false;
-      $('#warmFill').style.width = (warmProg.percent || 0) + '%';
-      $('#warmCount').textContent = (warmProg.done + warmProg.skipped) + ' / ' + warmProg.total + ' cached';
-    } else {
-      prog.hidden = true;
-    }
-  }
-  function startWarm() {
-    if (!window.NeuralTTS || !window.NeuralTTS.warmCache) return;
-    if (warmJob) return;
-    var words = warmWordList();
-    if (!words.length) { toast('No words to warm'); return; }
-    var begin = function () {
-      warmCancelled = false;
-      warmProg = { done: 0, skipped: 0, failed: 0, total: words.length, percent: 0 };
-      $('#warmBtn').disabled = true;
-      $('#warmCancel').hidden = false;
-      $('#warmProgress').hidden = false;
-      $('#warmFill').style.width = '0%';
-      $('#warmCount').textContent = '0 / ' + words.length + ' cached';
-      $('#warmMsg').textContent = 'warming…';
-      warmJob = NeuralTTS.warmCache(words, { voice: settings.hdVoice, rate: settings.rate }, function (p) {
-        warmProg = p;
-        $('#warmFill').style.width = (p.percent || 0) + '%';
-        $('#warmCount').textContent = (p.done + p.skipped) + ' / ' + p.total + ' cached';
-        var left = p.total - (p.done + p.skipped + p.failed);
-        $('#warmMsg').textContent = left > 0 ? 'warming… ' + left + ' remaining' : '';
-      }).then(function () {
-        warmJob = null;
-        warmResyncOrb();   /* warm's status lines no longer suppressed — resync the orb */
-        var prog = warmProg || { done: 0, skipped: 0, failed: 0, total: words.length };
-        if (warmCancelled) {
-          $('#warmMsg').textContent = 'Stopped — ' + (prog.done + prog.skipped) + ' / ' + prog.total + ' cached';
-        } else {
-          $('#warmMsg').textContent = prog.failed
-            ? '✓ cached ' + (prog.done + prog.skipped) + ' words · ' + prog.failed + ' failed'
-            : '✓ all ' + prog.total + ' words cached';
-        }
-        renderWarm();
-        if (!warmCancelled) toast('Word audio cache warmed');
-      }).catch(function (err) {
-        warmJob = null;
-        warmResyncOrb();
-        renderWarm();
-        $('#warmMsg').textContent = '⚠ ' + ((err && err.message) || err);
-      });
-    };
-    if (aheadJob) {
-      if (aheadJob.cancel) aheadJob.cancel();   /* stop the prefetch window after its current word */
-      aheadJob.then(begin, begin);              /* one warm loop on the shared worker at a time */
-    } else {
-      begin();
-    }
-  }
-  /* the orb ignored the warm's status lines while it ran — after it ends,
-     return to honest status-driven display (e.g. a compile left pending) */
-  function warmResyncOrb() {
-    try {
-      voiceLoading = !!(window.NeuralTTS && NeuralTTS.status().status === 'loading');
-    } catch (e) { voiceLoading = false; }
-    voiceSync();
-  }
-
-  /* ---- rolling n+1 audio prefetch (Supertonic) ---- */
-  /* While a card or question is on screen, quietly warm the word cache for
-     the UPCOMING ones, so advancing never waits on synthesis. The visible
-     word is deliberately NOT warmed: it always synthesizes interactively when
-     uncached (autoplay must never be dropped — a window word would be too
-     late anyway), and once it has played it is cached for good.
-     Reuses the pre-heat machinery (warmCache: one serial warm worker,
-     watchdogs, skip-if-cached, compile lock, narration yield) on a tiny
-     rolling window instead of the whole deck. Windows are serialized: never
-     two warmCache loops on the shared _warmWorker at once. */
-  var AHEAD_N = 2;            /* upcoming words kept warm */
-  var aheadJob = null;        /* in-flight rolling warmCache window promise */
-  function aheadWords() {
-    var out = [];
-    var add = function (w) { if (w && out.indexOf(w) < 0) out.push(w); };
-    if (!$('#scr-quiz').hidden && sess) {
-      for (var k = 1; k <= AHEAD_N; k++) {
-        var e = entryById(sess.ids[sess.i + k]);
-        if (e) add(e.es);
-      }
-    } else if (!$('#scr-chal').hidden && challenge) {
-      for (var j = 1; j <= AHEAD_N; j++) {
-        var q = challenge.qs[challenge.i + j];
-        if (q) add(q.es);
-      }
-    }
-    return out;
-  }
-  function prefetchAhead() {
-    if (!settings.tts || !settings.hd || warmJob) return;
-    if (!window.NeuralTTS || !NeuralTTS.warmCache || !warmEngineOk()) return;
-    var words = aheadWords();
-    if (!words.length) return;
-    /* hold the window while quiz narration is wanted (hdWanted) — the word
-       the learner is waiting for must never queue behind a warm word in the
-       shared ort proxy worker */
-    var yieldToNarration = function () {
-      return new Promise(function (resolve) {
-        (function poll() {
-          if (hdWanted === 0) { resolve(); return; }
-          setTimeout(poll, 250);
-        })();
-      });
-    };
-    var run = function () {
-      /* onlyIfReady: the window never pays the FIRST compile of the model — a
-         cold-start reveal must win the shared compile lock itself, or its
-         narration would queue behind the warm worker's minutes-long compile
-         (silent first cards). */
-      var job = NeuralTTS.warmCache(words, { voice: settings.hdVoice, rate: settings.rate, wait: yieldToNarration, onlyIfReady: true }, null);
-      aheadJob = job;
-      var settle = function () {
-        if (aheadJob === job) aheadJob = null;
-        if (!warmJob) warmResyncOrb();
-      };
-      job.then(settle, settle);
-    };
-    if (aheadJob) aheadJob.then(run, run);   /* previous window still going — chain */
-    else run();
-  }
-  function cancelWarm() {
-    if (!warmJob) return;
-    warmCancelled = true;
-    if (warmJob.cancel) warmJob.cancel();
-    $('#warmCancel').hidden = true;
-    $('#warmMsg').textContent = 'Stopping after the current word…';
-  }
-  function clearCache() {
-    if (!window.NeuralTTS || !window.NeuralTTS.clearWordCache) return;
-    if (warmJob || aheadJob) return;   /* don't wipe a cache a warm run is writing to */
-    if (!confirm('Delete every cached word audio (all voices)?')) return;
-    NeuralTTS.clearWordCache().then(function (n) {
-      warmProg = null;                     /* cache is gone — reset the warm progress */
-      $('#warmProgress').hidden = true;
-      $('#warmFill').style.width = '0%';
-      $('#warmMsg').textContent = 'Cleared ' + n + ' cached word(s)';
-      renderWarm();
-      toast('Word audio cache cleared');
-    }).catch(function () {});
   }
   function doImport() {
     var text = $('#importArea').value;
@@ -1925,8 +1626,7 @@
     }
     if (window.NeuralTTS) {
       NeuralTTS.onStatus(function () { updateHdStatus(); });
-      NeuralTTS.onStatus(onHdStatus);   /* header orb: spinner while generating */
-      if (NeuralTTS.onAudio) NeuralTTS.onAudio(onHdAudio);   /* …orb pulsing while playing */
+      if (NeuralTTS.onAudio) NeuralTTS.onAudio(onHdAudio);   /* orb pulsing while playing */
     }
     $('#setNew').addEventListener('input', function () {
       settings.newPerDay = parseInt($('#setNew').value, 10);
@@ -1953,47 +1653,26 @@
       renderStart();
     });
     $('#setVoice').addEventListener('change', function () {
-      settings.voiceURI = $('#setVoice').value || '';
+      var val = $('#setVoice').value || '';
+      if (window.NeuralTTS) NeuralTTS.stop();
+      if (val.indexOf('hd:') === 0) {
+        settings.hd = true;
+        settings.hdVoice = val.slice(3);
+      } else {
+        settings.hd = false;
+        settings.voiceURI = val.indexOf('sys:') === 0 ? val.slice(4) : '';
+      }
       saveSettings();
+      updateHdStatus();
       previewVoice();
     });
     $('#voicePrev').addEventListener('click', function () { previewVoice(); });
+    $('#hdBenchBtn').addEventListener('click', function () { this.blur(); runBenchmark(); });
     $('#setRate').addEventListener('input', function () {
       settings.rate = parseInt($('#setRate').value, 10) / 100;
       $('#setRateVal').textContent = $('#setRate').value + '%';
       saveSettings();
     });
-    $('#setHd').addEventListener('change', function () {
-      settings.hd = $('#setHd').checked;
-      saveSettings();
-      $('#hdVoiceRow').hidden = !settings.hd;
-      updateHdStatus();
-      renderWarm();
-      if (settings.hd && window.NeuralTTS && NeuralTTS.status().status === 'idle') {
-        /* warm up the chosen model in the background so the first 🔊 is quick */
-        NeuralTTS.prefetch(settings.hdVoice).catch(function () { updateHdStatus(); });
-        updateHdStatus();
-      }
-    });
-    $('#setHdEngine').addEventListener('change', function () {
-      settings.hdEngine = $('#setHdEngine').value;
-      if (window.NeuralTTS) NeuralTTS.stop();
-      fillHdVoices(settings.hdEngine);
-      settings.hdVoice = $('#setHdVoice').value;
-      saveSettings();
-      renderWarm();
-      previewVoice();           /* hear the default voice of the new model */
-    });
-    $('#setHdVoice').addEventListener('change', function () {
-      settings.hdVoice = $('#setHdVoice').value;
-      saveSettings();
-      if (window.NeuralTTS) NeuralTTS.stop();
-      renderWarm();
-      previewVoice();           /* hear the newly picked HD voice */
-    });
-    $('#warmBtn').addEventListener('click', function () { this.blur(); startWarm(); });
-    $('#warmCancel').addEventListener('click', function () { this.blur(); cancelWarm(); });
-    $('#clearCacheBtn').addEventListener('click', function () { this.blur(); clearCache(); });
     $('#importBtn').addEventListener('click', doImport);
     $('#resetProgress').addEventListener('click', function () {
       if (!confirm('Reset all learning progress? Imported words stay.')) return;
@@ -2068,12 +1747,12 @@
           /* keydowns that started on the panel's own controls (input/Check/Peek) are
              handled there — the same Enter must not advance twice from here.
              .say-btn is exempt: after clicking 🔊, Space still advances. */
-          var inTypeCtrl = ev.target && ev.target.closest && ev.target.closest('#typePanel button:not(.say-btn), #typePanel input');
+          var inTypeCtrl = ev.target && ev.target.closest && ev.target.closest('#typePanel button:not(.say-btn), #typePanel input:not(:disabled)');
           if (sess && sess.typed !== 'idle') {
             /* resolution on screen (correct or not): Space/Enter advances,
                V overrules a wrongly marked answer */
             if (!inTypeCtrl && (ev.key === ' ' || ev.key === 'Enter')) { ev.preventDefault(); continueTyped(); }
-            else if (!inTypeCtrl && (ev.key === 'v' || ev.key === 'V')) { ev.preventDefault(); vetoType(); }
+            else if (!inTypeCtrl && !ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'v' || ev.key === 'V')) { ev.preventDefault(); vetoType(); }
             else if (ev.key === 'Escape') { ev.preventDefault(); if (sess) endSession(); }
           } else if (ev.key === 'Enter' && !inTypeCtrl && !$('#typeInput').disabled) { ev.preventDefault(); checkType(); }
           else if (ev.key === 'Escape') { ev.preventDefault(); if (sess) endSession(); }
@@ -2091,11 +1770,11 @@
         }
       } else if (chal) {
         var cq = challenge ? challenge.qs[challenge.i] : null;
-        var inChCtrl = ev.target && ev.target.closest && ev.target.closest('#chTypeWrap button:not(.say-btn), #chTypeWrap input');
+        var inChCtrl = ev.target && ev.target.closest && ev.target.closest('#chTypeWrap button:not(.say-btn), #chTypeWrap input:not(:disabled)');
         if (challenge && challenge.waiting) {
           /* typed resolution on screen: Space/Enter advances, V overrules */
           if (!inChCtrl && (ev.key === ' ' || ev.key === 'Enter')) { ev.preventDefault(); continueChalTyped(); }
-          else if (!inChCtrl && (ev.key === 'v' || ev.key === 'V')) { ev.preventDefault(); vetoChal(); }
+          else if (!inChCtrl && !ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'v' || ev.key === 'V')) { ev.preventDefault(); vetoChal(); }
           else if (ev.key === 'Escape') { $('#chQuit').click(); }
         }
         else if (cq && !cq.typed) {
