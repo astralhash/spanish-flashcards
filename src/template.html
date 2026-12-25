@@ -170,7 +170,7 @@
     <div id="typePanel" class="card type-panel" hidden>
       <div id="typeDir" class="sub small"></div>
       <div id="typeWord" class="word"></div>
-      <input id="typeInput" class="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="type your answer · Enter = show" enterkeyhint="done">
+      <input id="typeInput" class="type-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="type your answer · Enter = show" enterkeyhint="done">
       <button id="typePeek" class="ghost peek-btn" type="button">Don't know</button>
       <div id="typeFb" class="type-fb" role="status" aria-live="polite" hidden>
         <div class="verdict" id="typeVerdict" hidden></div>
@@ -228,7 +228,7 @@
       <div id="chWord" class="word"></div>
       <div id="chOpts" class="opts"></div>
       <div id="chTypeWrap" class="type-panel slim" hidden>
-        <input id="chTypeInput" class="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your answer · Enter = show" enterkeyhint="done">
+        <input id="chTypeInput" class="type-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="your answer · Enter = show" enterkeyhint="done">
         <button id="chTypePeek" class="ghost peek-btn" type="button">Don't know</button>
         <div id="chTypeFb" class="type-fb" role="status" aria-live="polite" hidden>
           <div class="verdict" id="chTypeVerdict" hidden></div>
@@ -320,8 +320,8 @@
 
         <div class="field sync-box">
           <div class="sync-title">GitHub Gist sync <span class="muted small">(private, optional)</span></div>
-          <input id="syncToken" class="sync-input" type="password" autocomplete="off" spellcheck="false" placeholder="GitHub classic token (ghp_… with gist scope)">
-          <input id="syncGistId" class="sync-input" type="text" autocomplete="off" spellcheck="false" placeholder="Gist ID (auto-created on first push)">
+          <input id="syncToken" class="sync-input sync-secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="GitHub classic token (ghp_… with gist scope)">
+          <input id="syncGistId" class="sync-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="Gist ID (auto-created on first push)">
           <div class="backup-row">
             <button id="syncNowBtn" class="secondary" type="button">Sync now</button>
             <button id="syncPushBtn" class="ghost" type="button">Push</button>

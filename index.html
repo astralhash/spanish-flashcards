@@ -575,6 +575,7 @@ kbd {
   padding: 8px 10px;
 }
 .sync-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sync-secret { -webkit-text-security: disc; text-security: disc; }
 .sync-help { font-size: .78rem; color: var(--muted); line-height: 1.5; }
 .sync-help summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 .sync-help ol { padding-left: 18px; margin: 8px 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1038,7 +1039,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
     <div id="typePanel" class="card type-panel" hidden>
       <div id="typeDir" class="sub small"></div>
       <div id="typeWord" class="word"></div>
-      <input id="typeInput" class="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="type your answer · Enter = show" enterkeyhint="done">
+      <input id="typeInput" class="type-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="type your answer · Enter = show" enterkeyhint="done">
       <button id="typePeek" class="ghost peek-btn" type="button">Don't know</button>
       <div id="typeFb" class="type-fb" role="status" aria-live="polite" hidden>
         <div class="verdict" id="typeVerdict" hidden></div>
@@ -1096,7 +1097,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
       <div id="chWord" class="word"></div>
       <div id="chOpts" class="opts"></div>
       <div id="chTypeWrap" class="type-panel slim" hidden>
-        <input id="chTypeInput" class="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your answer · Enter = show" enterkeyhint="done">
+        <input id="chTypeInput" class="type-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="your answer · Enter = show" enterkeyhint="done">
         <button id="chTypePeek" class="ghost peek-btn" type="button">Don't know</button>
         <div id="chTypeFb" class="type-fb" role="status" aria-live="polite" hidden>
           <div class="verdict" id="chTypeVerdict" hidden></div>
@@ -1188,8 +1189,8 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
 
         <div class="field sync-box">
           <div class="sync-title">GitHub Gist sync <span class="muted small">(private, optional)</span></div>
-          <input id="syncToken" class="sync-input" type="password" autocomplete="off" spellcheck="false" placeholder="GitHub classic token (ghp_… with gist scope)">
-          <input id="syncGistId" class="sync-input" type="text" autocomplete="off" spellcheck="false" placeholder="Gist ID (auto-created on first push)">
+          <input id="syncToken" class="sync-input sync-secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="GitHub classic token (ghp_… with gist scope)">
+          <input id="syncGistId" class="sync-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" placeholder="Gist ID (auto-created on first push)">
           <div class="backup-row">
             <button id="syncNowBtn" class="secondary" type="button">Sync now</button>
             <button id="syncPushBtn" class="ghost" type="button">Push</button>
