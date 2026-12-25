@@ -3268,6 +3268,7 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
     if (!quiet) syncStatus('Pulling…');
     syncInFlight = true;
     return fetch('https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId), {
+      cache: 'no-store',
       headers: { 'Authorization': 'token ' + syncCfg.token, 'Accept': 'application/vnd.github+json' }
     })
       .then(function (res) {
@@ -3295,6 +3296,7 @@ const VOCAB = [["lunes","Monday","b1","wochentage"],["martes","Tuesday","b1","wo
     syncInFlight = true;
     var startRev = localRev;
     return fetch('https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId), {
+      cache: 'no-store',
       headers: { 'Authorization': 'token ' + syncCfg.token, 'Accept': 'application/vnd.github+json' }
     })
       .then(function (res) {

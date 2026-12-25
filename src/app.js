@@ -224,6 +224,7 @@
     if (!quiet) syncStatus('Pulling…');
     syncInFlight = true;
     return fetch('https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId), {
+      cache: 'no-store',
       headers: { 'Authorization': 'token ' + syncCfg.token, 'Accept': 'application/vnd.github+json' }
     })
       .then(function (res) {
@@ -251,6 +252,7 @@
     syncInFlight = true;
     var startRev = localRev;
     return fetch('https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId), {
+      cache: 'no-store',
       headers: { 'Authorization': 'token ' + syncCfg.token, 'Accept': 'application/vnd.github+json' }
     })
       .then(function (res) {
