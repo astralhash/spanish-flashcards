@@ -49,6 +49,7 @@
   --r-md: 12px;
   --r: 16px;
   --r-lg: 20px;
+  --card-h: clamp(360px, 54dvh, 440px);
 
   /* type */
   --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -358,11 +359,11 @@ h2 {
   height: 100%; border-radius: 999px; background: var(--accent);
   width: 0; transition: width .28s var(--ease);
 }
-#flip, #typePanel, #pretestPanel, #chal-q-card { max-width: 560px; width: 100%; margin-left: auto; margin-right: auto; }
+#flip, #typePanel, #pretestPanel, #chal-q-card { max-width: 560px; width: 100%; margin: 0 auto; }
 
 .flipcard {
-  position: relative; width: 100%; max-width: 560px; margin: 10px auto 0;
-  height: clamp(310px, 56dvh, 430px);
+  position: relative; width: 100%;
+  height: var(--card-h);
   perspective: 1400px; cursor: pointer; outline: none;
 }
 .face {
@@ -371,12 +372,12 @@ h2 {
   background: var(--surface); border: 1px solid var(--line);
   box-shadow: var(--e2);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-  padding: 48px 28px 28px;
+  padding: 48px 28px 42px;
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
   transition: transform .36s var(--ease);
 }
 .face.front { transform: rotateY(0deg); }
-.face.back { transform: rotateY(180deg); background: var(--surface); padding-top: 54px; }
+.face.back { transform: rotateY(180deg); background: var(--surface); padding-top: 52px; }
 .flipcard.flipped .face.front { transform: rotateY(-180deg); }
 .flipcard.flipped .face.back { transform: rotateY(0deg); }
 .flipcard.reload { animation: pop .2s var(--ease); }
@@ -679,8 +680,8 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
 .conj-chip { font-size: .7rem; font-weight: 500; color: var(--muted); background: var(--surface2); border: 1px solid var(--line); padding: 2px 8px; border-radius: 999px; }
 
 /* ---------------- typed mode, pretest, say chips, recap ---------------- */
-.type-panel { min-height: clamp(310px, 56dvh, 430px); justify-content: center; }
-.type-panel.slim { min-height: 0; padding: 16px; border-radius: var(--r-md); background: var(--surface); border: none; box-shadow: none; }
+.type-panel, #chal-q-card { min-height: var(--card-h); justify-content: center; padding: 28px 24px 44px; gap: 14px; }
+.type-panel.slim { min-height: 0; padding: 0; gap: 14px; border-radius: 0; background: transparent; border: none; box-shadow: none; }
 .type-panel.slim, #chTypeWrap { width: 100%; }
 .pre-label { letter-spacing: .02em; }
 .type-input {
@@ -751,12 +752,12 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
 .reveal-a .say-btn { font-size: .78em; }
 .gender-hint { font-size: .8rem; font-weight: 600; color: var(--warn); margin-top: 2px; }
 .peek-btn { display: inline-flex; font-size: .88rem; padding: 8px 18px; }
-.type-next { margin-top: 2px; }
+.type-next { margin-top: 0; }
 
 .veto-btn {
   border: 1px dashed var(--line-strong); background: transparent; color: var(--muted);
   font: inherit; font-weight: 600; font-size: .84rem; cursor: pointer;
-  border-radius: 999px; padding: 7px 16px; margin-top: 2px;
+  border-radius: 999px; padding: 7px 16px; margin-top: 0;
   transition: color var(--dur-s) var(--ease), border-color var(--dur-s) var(--ease), background var(--dur-s) var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
@@ -839,6 +840,7 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
 @media (max-width: 480px) {
   main { padding: 18px 14px calc(52px + env(safe-area-inset-bottom)); }
   .card { padding: 22px 16px; gap: 14px; }
+  .type-panel, #chal-q-card { padding: 24px 16px 42px; }
   .chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .chip { min-width: 0; }
   .top { padding: 10px 12px; }
@@ -878,23 +880,21 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
   .field select, select, textarea { font-size: 16px; }
 }
 
-/* compact typed-mode card on mobile/touch/short viewports so it fits above the keyboard */
-@media (max-width: 600px), (pointer: coarse), (max-height: 600px) {
+/* compact layout only on genuinely short viewports (e.g. touch keyboard open) */
+@media (max-height: 560px) {
+  :root { --card-h: clamp(230px, 58dvh, 320px); }
+  main { padding: 10px 12px 14px; }
   #scr-quiz, #scr-chal { gap: 8px; }
   #scr-quiz .quiz-top, #scr-chal .quiz-top { padding: 2px 0; }
-  #typePanel.type-panel {
-    min-height: 0;
-    padding: 14px 14px 12px;
-    gap: 10px;
-  }
-  #chal-q-card {
-    padding: 14px 14px 12px;
+  .type-panel, #chal-q-card {
+    padding: 16px 16px 32px;
     gap: 10px;
   }
   .type-panel.slim {
     padding: 0;
-    gap: 8px;
+    gap: 10px;
   }
+  .voice-orb { width: 16px; height: 16px; margin-left: -8px; bottom: 8px; }
   #typePanel .word, #chal-q-card .word {
     font-size: clamp(1.55rem, 1.1rem + 3vw, 2.2rem);
     line-height: 1.12;
@@ -923,26 +923,20 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
   #typePanel .veto-btn, #chTypeWrap .veto-btn {
     padding: 5px 12px;
     font-size: .8rem;
-    margin-top: 0;
   }
   #typePanel .type-next, #chTypeWrap .type-next {
     padding: 8px 18px;
     font-size: .9rem;
-    margin-top: 0;
   }
-}
-@media (max-height: 600px) {
-  main { padding: 10px 12px 14px; }
 }
 
 /* short landscape */
 @media (max-height: 480px) and (orientation: landscape) {
+  :root { --card-h: clamp(210px, 58dvh, 300px); }
   main { padding: 12px 14px 18px; }
   .screen { gap: 10px; }
-  .flipcard { height: clamp(220px, 58dvh, 320px); margin-top: 8px; }
-  #pretestPanel.type-panel { min-height: clamp(220px, 58dvh, 320px); }
-  .face { padding: 32px 18px 14px; }
-  .face.back { padding-top: 42px; }
+  .face { padding: 32px 18px 28px; }
+  .face.back { padding-top: 40px; }
   .g { padding: 10px 6px; }
   .grades { margin-top: 6px; }
 }
