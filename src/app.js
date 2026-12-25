@@ -1186,7 +1186,7 @@
     sess.typed = 'idle';
     setTypeMode(true);
     setQuizVisibility('type');
-    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) inp.focus();
+    inp.focus();
   }
 
   function typeTarget(e, dir) { return dir === 'es-en' ? e.en : e.es; }
@@ -1575,7 +1575,7 @@
       $('#chTypeConjHint').textContent = '';
       challenge.chInput = true;
       challenge.waiting = false;
-      if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) inp.focus();
+      inp.focus();
     } else {
       wrap.hidden = false;
       tw.hidden = true;
