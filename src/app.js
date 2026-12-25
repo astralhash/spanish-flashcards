@@ -62,14 +62,49 @@
   }
   var syncCfg = loadSyncCfg();
   var syncPushTimer = null;
+  var syncInFlight = false;
+  var localRev = 0;
+  var storageWarned = false;
   function loadSyncCfg() {
     try {
       var s = JSON.parse(localStorage.getItem(LS_KEY + '.sync') || '{}');
-      return { token: s.token || '', gistId: s.gistId || '', auto: !!s.auto, lastSync: s.lastSync || 0 };
-    } catch (e) { return { token: '', gistId: '', auto: false, lastSync: 0 }; }
+      return {
+        token: s.token || '',
+        gistId: s.gistId || '',
+        auto: !!s.auto,
+        lastSync: Number(s.lastSync) || 0,
+        localUpdatedAt: Number(s.localUpdatedAt) || 0
+      };
+    } catch (e) { return { token: '', gistId: '', auto: false, lastSync: 0, localUpdatedAt: 0 }; }
   }
   function saveSyncCfg() {
     try { localStorage.setItem(LS_KEY + '.sync', JSON.stringify(syncCfg)); } catch (e) {}
+  }
+  function writeStateNow() {
+    try {
+      localStorage.setItem(LS_KEY + '.state', JSON.stringify(state));
+      saveSyncCfg();
+      return true;
+    } catch (e) {
+      if (!storageWarned) {
+        storageWarned = true;
+        toast('⚠ Could not save progress locally (storage full or blocked)');
+      }
+      return false;
+    }
+  }
+  function flushSaveState() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    writeStateNow();
+    scheduleAutoPush();
+  }
+  function hasLocalProgress() {
+    if (state.xp || state.total || state.correct) return true;
+    if (state.cards && Object.keys(state.cards).length > 0) return true;
+    if (state.custom && state.custom.length > 0) return true;
+    return false;
   }
   function syncStatus(msg) {
     var n = $('#syncMsg');
@@ -97,10 +132,12 @@
       'Content-Type': 'application/json'
     };
   }
-  function applyBackupData(data) {
+  function applyBackupData(data, fromSync) {
     if (!data || typeof data !== 'object' || !data.state || typeof data.state.cards !== 'object') {
       throw new Error('not a valid VocabES backup');
     }
+    clearTimeout(saveTimer); saveTimer = null;
+    clearTimeout(syncPushTimer); syncPushTimer = null;
     state = Object.assign(C.defaultState(), data.state);
     if (data.settings && typeof data.settings === 'object') {
       settings = Object.assign(defaultSettings(), data.settings);
@@ -113,7 +150,15 @@
       saveAlts();
     }
     ENTS = null;
-    try { localStorage.setItem(LS_KEY + '.state', JSON.stringify(state)); } catch (e) {}
+    if (fromSync) {
+      var ts = Number(data.updatedAt) || Date.now();
+      syncCfg.lastSync = ts;
+      syncCfg.localUpdatedAt = ts;
+    } else {
+      localRev++;
+      syncCfg.localUpdatedAt = Date.now();
+    }
+    writeStateNow();
     refreshPills();
     renderStart();
     fillVoiceUI();
@@ -133,7 +178,11 @@
   function syncPush(quiet) {
     if (!quiet) readSyncInputs();
     if (!syncCfg.token) { if (!quiet) syncStatus('⚠ Paste your GitHub token first.'); return Promise.resolve(); }
+    if (syncInFlight && quiet) return Promise.resolve();
+    clearTimeout(syncPushTimer); syncPushTimer = null;
     if (!quiet) syncStatus('Pushing…');
+    syncInFlight = true;
+    var pushRev = localRev;
     var payload = makeBackupPayload();
     var files = { 'vocabes-sync.json': { content: JSON.stringify(payload, null, 2) } };
     var url = syncCfg.gistId
@@ -154,12 +203,17 @@
           if ($('#syncGistId')) $('#syncGistId').value = g.id;
         }
         syncCfg.lastSync = payload.updatedAt;
+        if (localRev === pushRev) {
+          syncCfg.localUpdatedAt = payload.updatedAt;
+        }
         saveSyncCfg();
         syncStatus('✓ Pushed · ' + new Date(syncCfg.lastSync).toLocaleTimeString());
+        if (localRev !== pushRev) scheduleAutoPush();
       })
       .catch(function (err) {
         syncStatus('⚠ Push failed: ' + ((err && err.message) || err));
-      });
+      })
+      .then(function () { syncInFlight = false; });
   }
   function syncPull(quiet) {
     if (!quiet) readSyncInputs();
@@ -168,6 +222,7 @@
       return Promise.resolve();
     }
     if (!quiet) syncStatus('Pulling…');
+    syncInFlight = true;
     return fetch('https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId), {
       headers: { 'Authorization': 'token ' + syncCfg.token, 'Accept': 'application/vnd.github+json' }
     })
@@ -179,20 +234,22 @@
         var f = g && g.files && g.files['vocabes-sync.json'];
         if (!f || !f.content) throw new Error('vocabes-sync.json not found in Gist');
         var data = JSON.parse(f.content);
-        applyBackupData(data);
-        syncCfg.lastSync = Number(data.updatedAt) || Date.now();
-        saveSyncCfg();
+        applyBackupData(data, true);
         syncStatus('✓ Pulled · ' + new Date(syncCfg.lastSync).toLocaleTimeString());
       })
       .catch(function (err) {
         syncStatus('⚠ Pull failed: ' + ((err && err.message) || err));
-      });
+      })
+      .then(function () { syncInFlight = false; });
   }
   function syncSmart(quiet) {
     if (!quiet) readSyncInputs();
     if (!syncCfg.token) { if (!quiet) syncStatus('⚠ Paste your GitHub token first.'); return Promise.resolve(); }
     if (!syncCfg.gistId) return syncPush(quiet);
+    if (quiet && (syncInFlight || syncPushTimer)) return Promise.resolve();
     if (!quiet) syncStatus('Syncing…');
+    syncInFlight = true;
+    var startRev = localRev;
     return fetch('https://api.github.com/gists/' + encodeURIComponent(syncCfg.gistId), {
       headers: { 'Authorization': 'token ' + syncCfg.token, 'Accept': 'application/vnd.github+json' }
     })
@@ -202,32 +259,58 @@
       })
       .then(function (g) {
         var f = g && g.files && g.files['vocabes-sync.json'];
-        if (!f || !f.content) return syncPush(quiet);
+        if (!f || !f.content) { syncInFlight = false; return syncPush(quiet); }
         var data = JSON.parse(f.content);
         var remoteTs = Number(data.updatedAt) || 0;
-        if (remoteTs > (syncCfg.lastSync || 0)) {
-          applyBackupData(data);
-          syncCfg.lastSync = remoteTs;
-          saveSyncCfg();
+        var lastSync = Number(syncCfg.lastSync) || 0;
+        var localTs = Number(syncCfg.localUpdatedAt) || 0;
+        var hasLocal = localTs > lastSync || (lastSync === 0 && hasLocalProgress());
+        var hasRemote = remoteTs > lastSync;
+        if (quiet && localRev !== startRev) {
+          scheduleAutoPush();
+          return;
+        }
+        if (hasLocal && hasRemote) {
+          syncStatus('⚠ Both local and remote changed — click Push or Pull to resolve.');
+          return;
+        }
+        if (hasRemote && !hasLocal) {
+          if (quiet && (sess || challenge)) {
+            syncStatus('Remote update available — sync after finishing this round.');
+            return;
+          }
+          applyBackupData(data, true);
           syncStatus('✓ Synced (pulled newer) · ' + new Date(syncCfg.lastSync).toLocaleTimeString());
           return;
         }
-        return syncPush(quiet);
+        if (hasLocal && !hasRemote) {
+          syncInFlight = false;
+          return syncPush(quiet);
+        }
+        if (!quiet) {
+          syncStatus(syncCfg.lastSync
+            ? '✓ Up to date · ' + new Date(syncCfg.lastSync).toLocaleTimeString()
+            : '✓ Up to date');
+        }
       })
       .catch(function (err) {
         syncStatus('⚠ Sync failed: ' + ((err && err.message) || err));
-      });
+      })
+      .then(function () { syncInFlight = false; });
   }
   function scheduleAutoPush() {
     if (!syncCfg.auto || !syncCfg.token || !syncCfg.gistId) return;
     clearTimeout(syncPushTimer);
-    syncPushTimer = setTimeout(function () { syncPush(true); }, 3500);
+    syncPushTimer = setTimeout(function () { syncPushTimer = null; syncPush(true); }, 3500);
   }
 
   function saveState() {
+    localRev++;
+    syncCfg.localUpdatedAt = Date.now();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
-      try { localStorage.setItem(LS_KEY + '.state', JSON.stringify(state)); } catch (e) {}
+      saveTimer = null;
+      writeStateNow();
       scheduleAutoPush();
     }, 220);
   }
@@ -2210,8 +2293,12 @@
     renderStart();
     refreshPills();
     if (syncCfg.auto && syncCfg.token && syncCfg.gistId) syncSmart(true);
+    window.addEventListener('pagehide', flushSaveState);
+    window.addEventListener('beforeunload', flushSaveState);
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && syncCfg.auto && syncCfg.token && syncCfg.gistId) {
+      if (document.visibilityState === 'hidden') {
+        flushSaveState();
+      } else if (document.visibilityState === 'visible' && syncCfg.auto && syncCfg.token && syncCfg.gistId) {
         syncSmart(true);
       }
     });
