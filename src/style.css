@@ -681,9 +681,21 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
   transition: border-color var(--dur-s) var(--ease), box-shadow var(--dur-s) var(--ease), background var(--dur-s) var(--ease);
 }
 .type-input:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
-.type-input:disabled { opacity: .8; }
-.type-input.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--surface)); }
-.type-input.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, var(--surface)); animation: shake .28s; }
+.type-input:disabled, .type-input[readonly] { opacity: .8; caret-color: transparent; }
+.type-input.ok, .type-input.ok:focus { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--surface)); box-shadow: none; }
+.type-input.bad, .type-input.bad:focus { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, var(--surface)); box-shadow: none; animation: shake .28s; }
+/* Keep input rendered & focused during peek so the mobile touch keyboard stays open between cards. */
+.type-input.kbd-hold {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
 
 .type-fb {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -856,12 +868,69 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
   .field select, select, textarea { font-size: 16px; }
 }
 
+/* compact typed-mode card on mobile/touch/short viewports so it fits above the keyboard */
+@media (max-width: 600px), (pointer: coarse), (max-height: 600px) {
+  #scr-quiz, #scr-chal { gap: 8px; }
+  #scr-quiz .quiz-top, #scr-chal .quiz-top { padding: 2px 0; }
+  #typePanel.type-panel {
+    min-height: 0;
+    padding: 14px 14px 12px;
+    gap: 10px;
+  }
+  #chal-q-card {
+    padding: 14px 14px 12px;
+    gap: 10px;
+  }
+  .type-panel.slim {
+    padding: 0;
+    gap: 8px;
+  }
+  #typePanel .word, #chal-q-card .word {
+    font-size: clamp(1.55rem, 1.1rem + 3vw, 2.2rem);
+    line-height: 1.12;
+  }
+  #typePanel .type-input, #chTypeWrap .type-input {
+    padding: 10px 12px;
+    font-size: 16px;
+  }
+  #typePanel .peek-btn, #chTypeWrap .peek-btn {
+    padding: 6px 14px;
+    font-size: .82rem;
+  }
+  #typePanel .type-fb, #chTypeWrap .type-fb {
+    padding: 10px 14px;
+    gap: 4px;
+  }
+  #typePanel .verdict, #chTypeWrap .verdict {
+    font-size: 1.05rem;
+  }
+  #typePanel .reveal-q, #chTypeWrap .reveal-q {
+    font-size: .95rem;
+  }
+  #typePanel .reveal-a, #chTypeWrap .reveal-a {
+    font-size: clamp(1.15rem, .95rem + 1.4vw, 1.45rem);
+  }
+  #typePanel .veto-btn, #chTypeWrap .veto-btn {
+    padding: 5px 12px;
+    font-size: .8rem;
+    margin-top: 0;
+  }
+  #typePanel .type-next, #chTypeWrap .type-next {
+    padding: 8px 18px;
+    font-size: .9rem;
+    margin-top: 0;
+  }
+}
+@media (max-height: 600px) {
+  main { padding: 10px 12px 14px; }
+}
+
 /* short landscape */
 @media (max-height: 480px) and (orientation: landscape) {
   main { padding: 12px 14px 18px; }
   .screen { gap: 10px; }
   .flipcard { height: clamp(220px, 58dvh, 320px); margin-top: 8px; }
-  .type-panel { min-height: clamp(220px, 58dvh, 320px); }
+  #pretestPanel.type-panel { min-height: clamp(220px, 58dvh, 320px); }
   .face { padding: 32px 18px 14px; }
   .face.back { padding-top: 42px; }
   .g { padding: 10px 6px; }

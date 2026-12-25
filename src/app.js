@@ -1153,16 +1153,21 @@
   }
 
   /* ---------- typed mode ---------- */
-  var TYPE_ASK = ['#typeDir', '#typeWord', '#typeInput', '#typePeek'];
+  var TYPE_ASK = ['#typeDir', '#typeWord', '#typePeek'];
   /* 'ask': show the question and the answer input.
-     'reveal': show only the "question = answer" row. checkType() re-shows the input
-     afterwards so the learner's own green/red answer stays visible above it —
-     a peek has nothing to show there and leaves it hidden. */
+     'reveal': hide the question/peek and park the input with .kbd-hold (still
+     rendered & focused so mobile touch keyboards stay open between cards).
+     checkType() removes .kbd-hold so the learner's green/red answer stays visible. */
   function setTypeMode(ask) {
     TYPE_ASK.forEach(function (sel) {
       var n = document.querySelector(sel);
       if (n) n.hidden = !ask;
     });
+    var inp = $('#typeInput');
+    if (inp) {
+      inp.hidden = false;
+      inp.classList.toggle('kbd-hold', !ask);
+    }
   }
 
   function renderTypeCard(e) {
@@ -1173,8 +1178,8 @@
       ' · accents & articles optional';
     renderWord($('#typeWord'), dir === 'es-en' ? e.es : e.en, dir === 'es-en');
     var inp = $('#typeInput');
-    inp.value = ''; inp.disabled = false;
-    inp.classList.remove('ok', 'bad');
+    inp.value = ''; inp.disabled = false; inp.readOnly = false;
+    inp.classList.remove('ok', 'bad', 'kbd-hold');
     $('#typeFb').hidden = true;
     $('#typeVerdict').hidden = true;
     $('#typeGenderHint').hidden = true;
@@ -1290,14 +1295,13 @@
     var ok = typedMatch(typeTarget(e, dir), guess);
     sess.typed = ok ? 'ok' : 'miss';
     var inp = $('#typeInput');
-    inp.disabled = true;
-    inp.blur();
+    inp.readOnly = true;
     inp.classList.remove('ok', 'bad');
     inp.classList.add(ok ? 'ok' : 'bad');     /* instant: the typed word turns green/red */
     revealType(e, dir, ok ? 'ok' : 'miss');
     setGenderHint($('#typeGenderHint'), e.es, guess, ok && dir === 'en-es');
     setConjRevealHint($('#typeConjHint'), e.es);
-    inp.hidden = false;                       /* the colored answer stays above the reveal */
+    inp.classList.remove('kbd-hold');         /* the colored answer stays above the reveal */
     /* wrong according to the app, but the learner may overrule (✋ / V) */
     $('#typeVeto').hidden = ok;
     /* correct, wrong or peeked: the correct answer stays on screen until
@@ -1329,8 +1333,7 @@
     if (!sess || sess.typed !== 'idle') return;
     var e = entryById(sess.ids[sess.i]);
     sess.typed = 'peek';
-    $('#typeInput').disabled = true;
-    $('#typeInput').blur();
+    $('#typeInput').readOnly = true;
     $('#typeVeto').hidden = true;
     revealType(e, sess.curDir, 'peek');
     setConjRevealHint($('#typeConjHint'), e.es);
@@ -1534,13 +1537,18 @@
   }
 
   /* typed round chrome: question + input (ask) vs. only the reveal row.
-     chCheckType() re-shows the input afterwards so the green/red answer stays
-     visible; a peek has nothing to show there and leaves it hidden. */
+     Keep #chTypeInput rendered (with .kbd-hold on peek) so mobile touch
+     keyboards stay open between cards; chCheckType() removes .kbd-hold so the
+     green/red answer stays visible above the reveal. */
   function setChalAskMode(ask) {
     $('#chDir').hidden = !ask;
     $('#chWord').hidden = !ask;
-    $('#chTypeInput').hidden = !ask;
     $('#chTypePeek').hidden = !ask;
+    var inp = $('#chTypeInput');
+    if (inp) {
+      inp.hidden = false;
+      inp.classList.toggle('kbd-hold', !ask);
+    }
   }
 
   function renderChalQ() {
@@ -1562,8 +1570,8 @@
     if (q.typed) {
       wrap.hidden = true;
       tw.hidden = false;
-      inp.value = ''; inp.disabled = false;
-      inp.classList.remove('ok', 'bad');
+      inp.value = ''; inp.disabled = false; inp.readOnly = false;
+      inp.classList.remove('ok', 'bad', 'kbd-hold');
       $('#chTypeNext').hidden = true;
       $('#chTypeVeto').hidden = true;
       fb.hidden = true;
@@ -1669,8 +1677,7 @@
       ? C.normalizeAnswer(target) === C.normalizeAnswer(guess)
       : typedMatch(target, guess);
     var inp = $('#chTypeInput');
-    inp.disabled = true;
-    inp.blur();
+    inp.readOnly = true;
     inp.classList.remove('ok', 'bad');
     inp.classList.add(ok ? 'ok' : 'bad');     /* instant: the typed word turns green/red */
     if (ok) {
@@ -1684,7 +1691,7 @@
     revealChal(q, ok ? 'ok' : 'miss');
     setGenderHint($('#chTypeGenderHint'), q.es, guess, ok && q.d === 'en-es' && !q.conjDrill);
     setConjRevealHint($('#chTypeConjHint'), q.conjDrill ? q.verb : q.es);
-    inp.hidden = false;                 /* the colored answer stays above the reveal */
+    inp.classList.remove('kbd-hold');   /* the colored answer stays above the reveal */
     /* wrong according to the app, but the learner may overrule (✋ / V) */
     $('#chTypeVeto').hidden = ok;
     /* correct, wrong or peeked: the correct answer stays on screen until
@@ -1730,8 +1737,7 @@
     pushMissed(q);
     revealChal(q, 'peek');
     setConjRevealHint($('#chTypeConjHint'), q.conjDrill ? q.verb : q.es);
-    $('#chTypeInput').disabled = true;
-    $('#chTypeInput').blur();
+    $('#chTypeInput').readOnly = true;
     $('#chTypeVeto').hidden = true;
     challenge.waiting = true;
     $('#chTypeNext').hidden = false;
@@ -1988,9 +1994,24 @@
     $('#homeBtn').addEventListener('click', function () { show('scr-start'); renderStart(); refreshPills(); });
     $('#recapPractice').addEventListener('click', practiceMissed);
     $('#typeNext').addEventListener('click', continueTyped);
-    $('#typePeek').addEventListener('click', function () { this.blur(); peekType(); });
-    $('#typeVeto').addEventListener('click', function () { this.blur(); vetoType(); });
-    $('#chTypeVeto').addEventListener('click', function () { this.blur(); vetoChal(); });
+    $('#typePeek').addEventListener('click', function () { peekType(); });
+    $('#typeVeto').addEventListener('click', function () { vetoType(); });
+    $('#chTypeVeto').addEventListener('click', function () { vetoChal(); });
+    /* Prevent taps on action buttons/panels from blurring the typed input so
+       the mobile touch keyboard stays open between cards. */
+    function keepInputFocus(node, inputId) {
+      if (!node) return;
+      node.addEventListener('mousedown', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('#' + inputId)) return;
+        if (document.activeElement && document.activeElement.id === inputId) ev.preventDefault();
+      });
+    }
+    ['#typeNext', '#typePeek', '#typeVeto', '#typePanel'].forEach(function (sel) {
+      keepInputFocus($(sel), 'typeInput');
+    });
+    ['#chTypeNext', '#chTypePeek', '#chTypeVeto', '#chal-q-card'].forEach(function (sel) {
+      keepInputFocus($(sel), 'chTypeInput');
+    });
     /* answered pretest: a click anywhere on the panel (except the option
        buttons themselves — their click is the ANSWER and must not bubble
        straight into "advance") moves on to the rating card */
@@ -2015,7 +2036,7 @@
       }
     });
     $('#chTypeNext').addEventListener('click', continueChalTyped);
-    $('#chTypePeek').addEventListener('click', function () { this.blur(); chPeekType(); });
+    $('#chTypePeek').addEventListener('click', function () { chPeekType(); });
     $('#chal-q-card').addEventListener('click', function (ev) {
       if (ev.target && ev.target.closest && ev.target.closest('button, input, .say-btn')) return;
       continueChalTyped();
@@ -2221,13 +2242,14 @@
       if ((ev.key === 't' || ev.key === 'T') && !ev.metaKey && !ev.ctrlKey && !ev.altKey &&
           conjCard && conjCard.classList.contains('show')) {
         var tt = ev.target;
-        var isTyping = tt && (tt.tagName === 'INPUT' || tt.tagName === 'TEXTAREA');
+        var isTyping = tt && (tt.tagName === 'TEXTAREA' || (tt.tagName === 'INPUT' && !tt.readOnly && !tt.disabled));
         if (!isTyping) { ev.preventDefault(); toggleConjMode(); return; }
       }
       /* S says the current Spanish word on demand — never while typing an answer */
       if ((ev.key === 's' || ev.key === 'S') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         var t = ev.target;
-        var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || (t.closest && t.closest('input, textarea')));
+        var tf = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' ? t : (t.closest && t.closest('input, textarea')));
+        var typing = tf && (tf.tagName === 'TEXTAREA' || (!tf.readOnly && !tf.disabled));
         if (!typing) {
           var w = curEsWord();
           if (w) { ev.preventDefault(); speak(w); }
@@ -2252,14 +2274,14 @@
           /* keydowns that started on the panel's own controls (input/Check/Peek) are
              handled there — the same Enter must not advance twice from here.
              .say-btn is exempt: after clicking 🔊, Space still advances. */
-          var inTypeCtrl = ev.target && ev.target.closest && ev.target.closest('#typePanel button:not(.say-btn), #typePanel input:not(:disabled)');
+          var inTypeCtrl = ev.target && ev.target.closest && ev.target.closest('#typePanel button:not(.say-btn), #typePanel input:not(:disabled):not([readonly])');
           if (sess && sess.typed !== 'idle') {
             /* resolution on screen (correct or not): Space/Enter advances,
                V overrules a wrongly marked answer */
             if (!inTypeCtrl && (ev.key === ' ' || ev.key === 'Enter')) { ev.preventDefault(); continueTyped(); }
             else if (!inTypeCtrl && !ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'v' || ev.key === 'V')) { ev.preventDefault(); vetoType(); }
             else if (ev.key === 'Escape') { ev.preventDefault(); if (sess) endSession(); }
-          } else if (ev.key === 'Enter' && !inTypeCtrl && !$('#typeInput').disabled) { ev.preventDefault(); checkType(); }
+          } else if (ev.key === 'Enter' && !inTypeCtrl && !$('#typeInput').disabled && !$('#typeInput').readOnly) { ev.preventDefault(); checkType(); }
           else if (ev.key === 'Escape') { ev.preventDefault(); if (sess) endSession(); }
           return;
         }
@@ -2275,7 +2297,7 @@
         }
       } else if (chal) {
         var cq = challenge ? challenge.qs[challenge.i] : null;
-        var inChCtrl = ev.target && ev.target.closest && ev.target.closest('#chTypeWrap button:not(.say-btn), #chTypeWrap input:not(:disabled)');
+        var inChCtrl = ev.target && ev.target.closest && ev.target.closest('#chTypeWrap button:not(.say-btn), #chTypeWrap input:not(:disabled):not([readonly])');
         if (challenge && challenge.waiting) {
           /* typed resolution on screen: Space/Enter advances, V overrules */
           if (!inChCtrl && (ev.key === ' ' || ev.key === 'Enter')) { ev.preventDefault(); continueChalTyped(); }
@@ -2286,7 +2308,7 @@
           var ck = gradeKeyOf(ev);
           if (ck >= 0) { ev.preventDefault(); chAnswer(ck); }
         }
-        else if (cq && cq.typed && ev.key === 'Enter' && !inChCtrl && !$('#chTypeInput').disabled) { ev.preventDefault(); chCheckType(); }
+        else if (cq && cq.typed && ev.key === 'Enter' && !inChCtrl && !$('#chTypeInput').disabled && !$('#chTypeInput').readOnly) { ev.preventDefault(); chCheckType(); }
         else if (ev.key === 'Escape') { $('#chQuit').click(); }
       }
     });

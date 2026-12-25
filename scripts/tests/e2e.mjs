@@ -150,7 +150,7 @@ const typedMissRows = [];
   ok(!doc.querySelector('#typeInput').hidden && doc.querySelector('#typeInput').classList.contains('bad'),
     'typed input stays visible, turned red');
   ok(doc.querySelector('#typeWord').hidden, 'reveal clears the question word');
-  ok(doc.querySelector('#typeInput').disabled, 'input locked after answering');
+  ok(doc.querySelector('#typeInput').readOnly, 'input locked (readOnly) after answering');
   ok(!doc.querySelector('#typeNext').hidden, 'Continue button shown after a miss');
   await wait(HOLD);                                  /* no auto-advance for a miss */
   ok(doc.querySelector('#qcount').textContent.split('/')[0].trim() === '1', 'resolution stays on screen until the learner advances');
@@ -242,7 +242,7 @@ ok(window.eval('Core.answerMatches("beanie, winter hat", "winter hat")') === tru
   typedMissRows.push(row);
   ok(doc.querySelector('#typeFbA').textContent.trim() === row[1], 'empty Enter reveals the correct answer');
   ok(!doc.querySelector('#typeNext').hidden, 'Continue shown after an empty reveal');
-  ok(doc.querySelector('#typeInput').hidden, 'revealed-without-answer round hides the idle input');
+  ok(doc.querySelector('#typeInput').classList.contains('kbd-hold'), 'revealed-without-answer round visually hides the idle input while keeping keyboard focus');
   key(' ');
   await waitFor(() => doc.querySelector('#qcount').textContent.split('/')[0].trim() === '5', 'peek advance');
 }
@@ -651,8 +651,8 @@ ok($$('#preOpts button').length === 4, 'pretest has 4 options');
     ok(doc.querySelector('#chTypeFbQ').textContent.replace(/🔊/g, '').trim() === row[0] &&
     doc.querySelector('#chTypeFbA').textContent.trim() === row[1], 'peek reveals question = answer');
     ok(doc.querySelector('#chTypeVerdict').hidden, 'peek shows no ✓/✗ verdict');
-    ok(doc.querySelector('#chTypeInput').hidden, 'peek hides the idle input — no dead field above the reveal');
-    ok(chInp.disabled, 'peeked input is locked too');
+    ok(doc.querySelector('#chTypeInput').classList.contains('kbd-hold'), 'peek visually hides the idle input while keeping keyboard focus');
+    ok(chInp.readOnly, 'peeked input is locked (readOnly) too');
     const beforeCount = doc.querySelector('#chCount').textContent;
     await wait(HOLD);
     ok(doc.querySelector('#chCount').textContent === beforeCount, 'peeked resolution also waits for input');
