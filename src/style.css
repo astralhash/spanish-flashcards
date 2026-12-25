@@ -682,21 +682,9 @@ code { background: var(--surface2); border: 1px solid var(--line); border-radius
   transition: border-color var(--dur-s) var(--ease), box-shadow var(--dur-s) var(--ease), background var(--dur-s) var(--ease);
 }
 .type-input:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
-.type-input:disabled, .type-input[readonly] { opacity: .8; caret-color: transparent; }
-.type-input.ok, .type-input.ok:focus { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--surface)); box-shadow: none; }
-.type-input.bad, .type-input.bad:focus { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, var(--surface)); box-shadow: none; animation: shake .28s; }
-/* Keep input rendered & focused during peek so the mobile touch keyboard stays open between cards. */
-.type-input.kbd-hold {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
+.type-input:disabled { opacity: .8; }
+.type-input.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--surface)); }
+.type-input.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, var(--surface)); animation: shake .28s; }
 
 .type-fb {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
