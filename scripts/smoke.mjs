@@ -1,5 +1,6 @@
 /* Smoke test for the SRS core with synthetic data. Run: node scripts/smoke.mjs */
 import Core from '../src/core.cjs';
+import QR from '../src/qr.cjs';
 
 const DAY = Core.DAY, MIN = Core.MIN, T = Date.now();
 let fails = 0;
@@ -194,6 +195,17 @@ ok(!Core.answerMatches('to be (location, state)', 'state'), 'a comma inside pare
 ok(Core.answerMatches('husband (colloquial)', 'husband'), 'base form matches without parenthetical note');
 ok(Core.answerMatches('to save (money)', 'save'), 'verb base form matches without parenthetical note');
 ok(Core.answerMatches('unemployment (Spain)', 'unemployment'), 'noun base form matches without region note');
+
+/* QR encoder (src/qr.cjs) */
+const qShort = QR.encode('hello');
+ok(qShort.version === 1 && qShort.size === 21, 'QR encodes short text as v1 (21x21)');
+const qSync = QR.encode('https://example.github.io/spanish-flashcards/#sync=t=ghp_1234567890abcdef1234567890abcdef1234&g=0123456789abcdef0123456789abcdef&a=1');
+ok(qSync.version >= 7 && qSync.size === qSync.version * 4 + 17, 'QR encodes full sync URL cleanly');
+ok(qSync.modules[0] === 1 && qSync.modules[qSync.size - 1] === 1 && qSync.modules[(qSync.size - 1) * qSync.size] === 1,
+  'QR finder corners are dark');
+const qSvg = QR.toSvg('https://example.github.io/#sync=t=ghp_abc&g=def123&a=1');
+ok(qSvg.startsWith('<svg ') && qSvg.includes('<path fill="#000"') && qSvg.endsWith('</svg>'),
+  'QR.toSvg returns crisp inline SVG');
 
 if (fails) { console.error('\n' + fails + ' FAILURE(S)'); process.exit(1); }
 console.log('\nSMOKE OK — core logic verified');

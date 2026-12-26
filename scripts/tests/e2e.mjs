@@ -757,6 +757,45 @@ ok($$('#preOpts button').length === 4, 'pretest has 4 options');
   ok(!!doc.querySelector('#syncToken') && !!doc.querySelector('#syncGistId') &&
     !!doc.querySelector('#syncNowBtn') && !!doc.querySelector('#syncAuto'),
     'GitHub Gist sync controls present');
+  {
+    const qrWrap = doc.querySelector('#syncQrWrap');
+    const qrCode = doc.querySelector('#syncQrCode');
+    const tok = doc.querySelector('#syncToken');
+    const gid = doc.querySelector('#syncGistId');
+    ok(!!qrWrap && qrWrap.hidden && !qrCode.querySelector('svg'),
+      'GitHub sync QR code is hidden when unconfigured');
+    tok.value = 'ghp_testtoken1234567890';
+    tok.dispatchEvent(new window.Event('input', { bubbles: true }));
+    ok(qrWrap.hidden, 'GitHub sync QR stays hidden with token only (no Gist ID)');
+    gid.value = '0123456789abcdef0123456789abcdef';
+    gid.dispatchEvent(new window.Event('input', { bubbles: true }));
+    ok(!qrWrap.hidden && !!qrCode.querySelector('svg path'),
+      'GitHub sync QR code appears as inline SVG once token + Gist ID are configured');
+    tok.value = '';
+    tok.dispatchEvent(new window.Event('input', { bubbles: true }));
+    gid.value = '';
+    gid.dispatchEvent(new window.Event('input', { bubbles: true }));
+    ok(qrWrap.hidden && !qrCode.querySelector('svg'),
+      'GitHub sync QR hides and clears SVG when credentials are removed');
+
+    /* Simulate scanning a QR code URL (#sync=...) on a fresh device */
+    const origFetch = window.fetch;
+    window.fetch = () => Promise.resolve({ ok: false, status: 404 });
+    window.location.hash = '#sync=t=ghp_scannedToken999&g=fedcba9876543210&a=1';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    await waitFor(() => !qrWrap.hidden && doc.querySelector('#syncToken').value === 'ghp_scannedToken999',
+      'QR hash imported');
+    ok(window.location.hash === '', 'sync QR hash is stripped from URL immediately after import');
+    const sc = JSON.parse(window.localStorage.getItem('vocabes.v1.sync') || '{}');
+    ok(sc.token === 'ghp_scannedToken999' && sc.gistId === 'fedcba9876543210' && sc.auto === true,
+      'scanned QR hash saves token, Gist ID, and auto-sync to localStorage');
+    ok(!qrWrap.hidden && !!qrCode.querySelector('svg path'),
+      'scanned settings immediately render the QR code in Settings');
+    /* Clean up sync config so later tests stay clean */
+    tok.value = ''; tok.dispatchEvent(new window.Event('input', { bubbles: true }));
+    gid.value = ''; gid.dispatchEvent(new window.Event('input', { bubbles: true }));
+    window.fetch = origFetch;
+  }
   ok(!!doc.querySelector('#typeGenderHint') && !!doc.querySelector('#chTypeGenderHint'),
     'gentle gender reminder elements present');
 

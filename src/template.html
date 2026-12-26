@@ -329,6 +329,11 @@
           </div>
           <label class="field check small"><input type="checkbox" id="syncAuto"> Auto-sync on open and after saves</label>
           <span id="syncMsg" class="muted small"></span>
+          <div id="syncQrWrap" class="sync-qr" hidden>
+            <div class="sync-qr-head">Copy settings to another device</div>
+            <div id="syncQrCode" class="sync-qr-code"></div>
+            <span class="muted small sync-qr-note">Scan with another device's camera to copy your token, Gist ID &amp; auto-sync setting. Contains your token — keep private.</span>
+          </div>
           <details class="sync-help">
             <summary>How to create a token (30 seconds)</summary>
             <ol>
@@ -336,7 +341,7 @@
               <li>Give it a name (e.g. <code>VocabES</code>) and check <b>only</b> <code>gist</code> — leave everything else unchecked.</li>
               <li>Click <b>Generate token</b>, copy the <code>ghp_…</code> string, and paste it above.</li>
               <li>Click <b>Sync now</b> — a <b>secret</b> Gist (<code>vocabes-sync.json</code>) is created automatically and its ID fills in above.</li>
-              <li>On your other device, paste the same token + Gist ID and click <b>Pull</b> (or <b>Sync now</b>).</li>
+              <li>On your other device, scan the QR code above (or paste the same token + Gist ID and click <b>Pull</b> or <b>Sync now</b>).</li>
             </ol>
             <p class="muted small">You can have as many Gists as you want on one GitHub account. Your token stays only in this browser's <code>localStorage</code> and is never uploaded or included in JSON backups. Nothing is published publicly.</p>
           </details>
@@ -365,6 +370,9 @@
 </script>
 <script>
 /*__TTS__*/
+</script>
+<script>
+/*__QR__*/
 </script>
 <script>
 /*__APP__*/

@@ -106,6 +106,67 @@
     if (state.custom && state.custom.length > 0) return true;
     return false;
   }
+  var lastQrUrl = '';
+  function buildSyncShareUrl() {
+    if (!syncCfg.token || !syncCfg.gistId) return '';
+    var params = new URLSearchParams();
+    params.set('t', syncCfg.token);
+    params.set('g', syncCfg.gistId);
+    if (syncCfg.auto) params.set('a', '1');
+    var base = String(location.href || '').split('#')[0];
+    return base + '#sync=' + params.toString();
+  }
+  function renderSyncQr() {
+    var wrap = $('#syncQrWrap');
+    var box = $('#syncQrCode');
+    if (!wrap || !box) return;
+    var url = buildSyncShareUrl();
+    if (!url || !window.QR) {
+      wrap.hidden = true;
+      if (lastQrUrl) { box.innerHTML = ''; lastQrUrl = ''; }
+      return;
+    }
+    if (url !== lastQrUrl) {
+      try {
+        box.innerHTML = window.QR.toSvg(url, { quiet: 4 });
+        lastQrUrl = url;
+      } catch (e) {
+        wrap.hidden = true;
+        box.innerHTML = '';
+        lastQrUrl = '';
+        return;
+      }
+    }
+    wrap.hidden = false;
+  }
+  function importSyncFromHash() {
+    var hash = String(location.hash || '');
+    if (hash.indexOf('#sync=') !== 0) return false;
+    var raw = hash.slice(6);
+    /* Remove token from address bar / history immediately */
+    try {
+      history.replaceState(null, '', (location.pathname || '') + (location.search || ''));
+    } catch (e) {
+      try { location.hash = ''; } catch (e2) {}
+    }
+    var p;
+    try { p = new URLSearchParams(raw); } catch (e) { return false; }
+    var t = (p.get('t') || '').trim();
+    var g = (p.get('g') || '').trim();
+    var a = p.get('a') === '1';
+    if (!t || !g) return false;
+    var hasDifferent = (syncCfg.token && syncCfg.token !== t) || (syncCfg.gistId && syncCfg.gistId !== g);
+    if (hasDifferent && typeof confirm === 'function') {
+      if (!confirm('Replace existing GitHub sync settings with the scanned QR code?')) return false;
+    }
+    var gistChanged = syncCfg.gistId !== g;
+    syncCfg.token = t;
+    syncCfg.gistId = g;
+    syncCfg.auto = a;
+    if (gistChanged) syncCfg.lastSync = 0;
+    saveSyncCfg();
+    return true;
+  }
   function syncStatus(msg) {
     var n = $('#syncMsg');
     if (n) n.textContent = msg;
@@ -118,12 +179,14 @@
     if (syncCfg.lastSync) {
       syncStatus('Last synced: ' + new Date(syncCfg.lastSync).toLocaleString());
     }
+    renderSyncQr();
   }
   function readSyncInputs() {
     if ($('#syncToken')) syncCfg.token = $('#syncToken').value.trim();
     if ($('#syncGistId')) syncCfg.gistId = $('#syncGistId').value.trim();
     if ($('#syncAuto')) syncCfg.auto = $('#syncAuto').checked;
     saveSyncCfg();
+    renderSyncQr();
   }
   function syncHeaders() {
     return {
@@ -207,6 +270,7 @@
           syncCfg.localUpdatedAt = payload.updatedAt;
         }
         saveSyncCfg();
+        renderSyncQr();
         syncStatus('✓ Pushed · ' + new Date(syncCfg.lastSync).toLocaleTimeString());
         if (localRev !== pushRev) scheduleAutoPush();
       })
@@ -2291,10 +2355,29 @@
       }
     });
 
+    var importedSync = importSyncFromHash();
     fillSyncUI();
     renderStart();
     refreshPills();
-    if (syncCfg.auto && syncCfg.token && syncCfg.gistId) syncSmart(true);
+    if (importedSync) {
+      toast('✓ GitHub sync settings copied');
+      syncSmart(false).then(function () {
+        var msg = ($('#syncMsg') && $('#syncMsg').textContent) || '';
+        if (msg.indexOf('✓') === 0 || msg.indexOf('⚠') === 0) toast(msg);
+      });
+    } else if (syncCfg.auto && syncCfg.token && syncCfg.gistId) {
+      syncSmart(true);
+    }
+    window.addEventListener('hashchange', function () {
+      if (importSyncFromHash()) {
+        fillSyncUI();
+        toast('✓ GitHub sync settings copied');
+        syncSmart(false).then(function () {
+          var msg = ($('#syncMsg') && $('#syncMsg').textContent) || '';
+          if (msg.indexOf('✓') === 0 || msg.indexOf('⚠') === 0) toast(msg);
+        });
+      }
+    });
     window.addEventListener('pagehide', flushSaveState);
     window.addEventListener('beforeunload', flushSaveState);
     document.addEventListener('visibilitychange', function () {

@@ -567,6 +567,22 @@ kbd {
 }
 .sync-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sync-secret { -webkit-text-security: disc; text-security: disc; }
+.sync-qr {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  margin-top: 4px; padding: 12px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface); text-align: center;
+}
+.sync-qr[hidden] { display: none; }
+.sync-qr-head { font-size: .82rem; font-weight: 600; color: var(--text); }
+.sync-qr-code {
+  width: 188px; height: 188px; max-width: 100%;
+  background: #fff; border-radius: var(--r-sm);
+  border: 1px solid var(--line); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.sync-qr-code svg { width: 100%; height: 100%; display: block; }
+.sync-qr-note { max-width: 300px; line-height: 1.4; }
 .sync-help { font-size: .78rem; color: var(--muted); line-height: 1.5; }
 .sync-help summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 .sync-help ol { padding-left: 18px; margin: 8px 0; display: flex; flex-direction: column; gap: 4px; }
